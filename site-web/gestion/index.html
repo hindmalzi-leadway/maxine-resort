@@ -64,20 +64,32 @@ td input{padding:.5rem .6rem}
 pre{background:var(--creme);border:1px solid var(--ligne);border-radius:10px;padding:1rem;font-size:.78rem;white-space:pre-wrap;max-height:320px;overflow:auto}
 .bandeau{background:#FFF4E5;border:1px solid #F3D9A4;border-radius:12px;padding:.9rem 1.1rem;font-size:.9rem;margin-bottom:1.4rem}
 header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} header .admin-title{font-size:1.2rem} @media(max-width:720px){header .wrap{height:auto;min-height:66px;flex-wrap:wrap;justify-content:center;gap:.4rem;padding:.5rem 0}header .admin-brand{width:125px;height:33px}header .admin-title{font-size:1rem}header .wrap>span{font-size:.7rem}}
+.porte[hidden]{display:none}.porte{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem}.porte .carte{max-width:460px;width:100%;text-align:center}.porte label{display:block;text-align:left;margin-top:1rem;font-size:.85rem;color:var(--gris)}.porte input[type=password]{width:100%;margin-top:.3rem}.porte .coche{display:flex;gap:.5rem;align-items:center}.porte .coche input{width:auto;margin:0}
 </style>
 </head>
 <body>
 
 
+<div id="porte" class="porte" hidden>
+  <form id="porte-form" class="carte">
+    <img class="admin-brand" src="logo.svg" alt="Maxine Resort" width="160" height="42">
+    <h1 class="admin-title">Espace propriétaires</h1>
+    <p class="aide">Cet espace est réservé aux propriétaires. Entrez votre clé d'accès GitHub : elle est vérifiée auprès de GitHub et reste uniquement dans ce navigateur.</p>
+    <label>Clé d'accès<input type="password" id="porte-cle" autocomplete="current-password" placeholder="github_pat_…" required></label>
+    <label class="coche"><input type="checkbox" id="porte-garder" checked> Rester connecté sur cet appareil</label>
+    <div style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-top:1rem"><button class="btn btn-terre" type="submit" id="porte-ok">Entrer</button><span class="aide" id="porte-etat"></span></div>
+    <p class="aide" style="margin-top:1rem">Pas encore de clé ? Sur GitHub : Settings → Developer settings → Fine-grained tokens → dépôt <code>maxine-resort</code> seul, permission <b>Contents : Read and write</b>.</p>
+  </form>
+</div>
 <div id="app" hidden>
 <header><div class="wrap">
   <span>Réservé aux propriétaires</span>
   <img class="admin-brand" src="logo.svg" alt="Maxine Resort" width="160" height="42"> <h1 class="admin-title">Espace propriétaires</h1>
-  <span><a href="../" style="color:inherit">Voir le site</a></span>
+  <span><a href="../" style="color:inherit">Voir le site</a> · <a href="#" id="sortir" style="color:inherit">Se déconnecter</a></span>
 </div></header>
 
 <main class="wrap">
-  <div class="bandeau"><b>Comment ça marche.</b> Modifiez vos tarifs, conditions ou avis, puis cliquez sur <b>Publier sur le site</b> : le site est mis à jour en une à deux minutes. Vos modifications restent aussi en brouillon dans ce navigateur tant qu'elles ne sont pas publiées. La première fois, collez votre clé GitHub dans l'onglet Publier.</div>
+  <div class="bandeau"><b>Comment ça marche.</b> Modifiez vos tarifs, conditions ou avis, puis cliquez sur <b>Publier sur le site</b> : le site est mis à jour en une à deux minutes. Vos modifications restent aussi en brouillon dans ce navigateur tant qu'elles ne sont pas publiées. Votre clé d'accès sert aussi à publier.</div>
 
   <div class="onglets" role="tablist">
     <button role="tab" aria-selected="true" data-tab="villa">Tarifs villa</button>
@@ -103,6 +115,19 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>Délai de réponse annoncé<input type="text" id="c-delai" placeholder="sous 24 h"></label>
         <label>Clé Web3Forms (envoi direct des formulaires ; vide = ouverture de la messagerie du visiteur)<input type="text" id="c-cle" placeholder="clé reçue par e-mail sur web3forms.com" autocomplete="off"></label>
       </div>
+    </div>
+    <div class="carte">
+      <h2>Coordonnées de paiement (acompte, solde, caution)</h2>
+      <p class="aide">Utilisées dans les mails de validation envoyés aux clients. Elles ne sont pas affichées sur les pages publiques du site.</p>
+      <div class="grille">
+        <label>Titulaire du compte<input type="text" id="p-titulaire" placeholder="Nom exact sur le compte"></label>
+        <label>IBAN<input type="text" id="p-iban" placeholder="BE.. .... .... ...." autocomplete="off"></label>
+        <label>BIC (pour les virements hors Europe)<input type="text" id="p-bic" placeholder="GEBABEBB"></label>
+        <label>Numéro Wero (téléphone international)<input type="tel" id="p-wero" placeholder="+32 4.. .. .. .."></label>
+        <label>Modèle de communication<input type="text" id="p-comm" placeholder="{nom} {arrivee} {depart}"></label>
+        <label>Moyens acceptés sur place pour le solde et la caution<input type="text" id="p-surplace" placeholder="Virement ou espèces à l'arrivée"></label>
+      </div>
+      <p class="aide">Dans le modèle de communication, {nom} = nom de famille du client, {arrivee} et {depart} = dates du séjour, {bien} = nom de la maison.</p>
     </div>
   </section>
 
@@ -212,14 +237,46 @@ async function chargerAdmin() {
   try { const loc = localStorage.getItem(HM.CLE); if (loc) cfg = fusion(cfg, JSON.parse(loc)); } catch (e) {}
   return cfg;
 }
-chargerAdmin().then(cfg => { CFG = cfg; $("#app").hidden = false; remplir(); try { $("#gh-token").value = localStorage.getItem(CLE_TOKEN) || ""; } catch (e) {} });
+/* ----- porte d'entrée : la clé GitHub est la seule authentification réelle ----- */
+const cleValide = t => /^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t || "");
+function cleMemorisee() { try { return localStorage.getItem(CLE_TOKEN) || sessionStorage.getItem(CLE_TOKEN) || ""; } catch (e) { return ""; } }
+function memoriserCle(t, garder) { try { (garder ? localStorage : sessionStorage).setItem(CLE_TOKEN, t); (garder ? sessionStorage : localStorage).removeItem(CLE_TOKEN); } catch (e) {} }
+function oublierCle() { try { localStorage.removeItem(CLE_TOKEN); sessionStorage.removeItem(CLE_TOKEN); } catch (e) {} }
+async function verifierCle(t) {
+  const r = await fetch(`https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}`, { headers: { Authorization: "Bearer " + t, Accept: "application/vnd.github+json" } });
+  if (r.status === 401) return "Clé refusée par GitHub.";
+  if (r.status === 403 || r.status === 404) return "Cette clé n'a pas accès au dépôt maxine-resort.";
+  if (!r.ok) return "GitHub ne répond pas (" + r.status + "). Réessayez.";
+  const j = await r.json(); if (!(j.permissions || {}).push) return "Cette clé peut lire mais pas publier : vérifiez la permission Contents : Read and write.";
+  return "";
+}
+async function ouvrir() {
+  const cfg = await chargerAdmin(); CFG = cfg; $("#porte").hidden = true; $("#app").hidden = false; remplir();
+  $("#gh-token").value = cleMemorisee();
+}
+async function entrer(e) {
+  e && e.preventDefault();
+  const t = $("#porte-cle").value.trim(), etat = $("#porte-etat");
+  if (!cleValide(t)) { etat.textContent = "Format de clé inconnu : elle commence par github_pat_ ou ghp_."; return; }
+  $("#porte-ok").disabled = true; etat.textContent = "Vérification auprès de GitHub…";
+  try { const err = await verifierCle(t); if (err) { etat.textContent = err; return; } memoriserCle(t, $("#porte-garder").checked); await ouvrir(); }
+  catch (x) { etat.textContent = "Connexion impossible. Vérifiez votre réseau."; }
+  finally { $("#porte-ok").disabled = false; }
+}
+$("#porte-form").addEventListener("submit", entrer);
+$("#sortir").addEventListener("click", e => { e.preventDefault(); oublierCle(); location.reload(); });
+(async () => {
+  const t = cleMemorisee();
+  if (cleValide(t)) { try { if (!(await verifierCle(t))) { await ouvrir(); return; } } catch (x) { await ouvrir(); return; } oublierCle(); }
+  $("#porte").hidden = false; $("#porte-cle").focus();
+})();
 
 /* ----- publication directe dans le dépôt GitHub ----- */
 const b64utf8 = txt => { const bytes = new TextEncoder().encode(txt); let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
 async function publier() {
-  const token = $("#gh-token").value.trim();
-  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) { toast("Collez d'abord votre clé GitHub dans l'onglet Publier."); $$(".onglets button").find(b => b.dataset.tab === "publier").click(); $("#gh-token").focus(); return; }
-  try { localStorage.setItem(CLE_TOKEN, token); } catch (e) {}
+  const token = ($("#gh-token").value.trim() || cleMemorisee());
+  if (!cleValide(token)) { toast("Collez d'abord votre clé GitHub dans l'onglet Publier."); $$(".onglets button").find(b => b.dataset.tab === "publier").click(); $("#gh-token").focus(); return; }
+  if (token !== cleMemorisee()) memoriserCle(token, true);
   lire(); delete CFG.admin;
   const contenu = JSON.stringify(CFG, null, 2) + "\n";
   const url = `https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}/contents/${DEPOT.fichier}`;
@@ -245,7 +302,7 @@ async function publier() {
 }
 $("#publier").addEventListener("click", publier);
 $("#publier2").addEventListener("click", publier);
-$("#oublier-cle").addEventListener("click", () => { try { localStorage.removeItem(CLE_TOKEN); } catch (e) {} $("#gh-token").value = ""; toast("Clé oubliée sur cet appareil."); });
+$("#oublier-cle").addEventListener("click", () => { oublierCle(); $("#gh-token").value = ""; toast("Clé oubliée sur cet appareil."); });
 
 /* ----- onglets ----- */
 $$(".onglets button").forEach(b => b.addEventListener("click", () => {
@@ -257,7 +314,7 @@ $$(".onglets button").forEach(b => b.addEventListener("click", () => {
 /* ----- formulaire → CFG ----- */
 function remplir(){
   const c = CFG.contact, k = CFG.conditions;
-  $("#c-email").value=c.email||""; $("#c-tel").value=c.telephone||""; $("#c-wa").value=c.whatsapp||""; $("#c-fb").value=c.facebook||""; $("#c-delai").value=c.delaiReponse||""; $("#c-cle").value=(c.formulaire||{}).cle||"";
+  $("#c-email").value=c.email||""; $("#c-tel").value=c.telephone||""; $("#c-wa").value=c.whatsapp||""; $("#c-fb").value=c.facebook||""; $("#c-delai").value=c.delaiReponse||""; $("#c-cle").value=(c.formulaire||{}).cle||""; const pm = CFG.paiement || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||"";
   $("#k-acompte").value=k.acomptePct; $("#k-solde").value=k.soldeJours; $("#k-annul").value=k.annulationJours; $("#k-tva").value=k.tvaPct??10; $("#k-arrivee").value=k.arrivee; $("#k-depart").value=k.depart; $("#k-animaux").value=k.animaux||""; $("#k-texte").value=k.texteLibre||"";
   const sp = k.supplements || {}; $("#k-tard-h").value=(sp.arriveeTardive||{}).apres||"22h"; $("#k-tard-prix").value=(sp.arriveeTardive||{}).prix??0; $("#k-matin-h").value=(sp.departMatinal||{}).avant||"6h"; $("#k-matin-prix").value=(sp.departMatinal||{}).prix??0;
   for (const id of ["villa","appartement"]) rendreBien(id);
@@ -266,6 +323,7 @@ function remplir(){
 }
 function lire(){
   Object.assign(CFG.contact, { email:$("#c-email").value.trim(), telephone:$("#c-tel").value.trim(), whatsapp:$("#c-wa").value.trim(), facebook:$("#c-fb").value.trim(), delaiReponse:$("#c-delai").value.trim(), formulaire:{ service:"web3forms", cle:$("#c-cle").value.trim() } });
+  CFG.paiement = { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim() };
   Object.assign(CFG.conditions, { acomptePct:+$("#k-acompte").value, soldeJours:+$("#k-solde").value, annulationJours:+$("#k-annul").value, tvaPct:+$("#k-tva").value||0, arrivee:$("#k-arrivee").value.trim(), depart:$("#k-depart").value.trim(), animaux:$("#k-animaux").value.trim(), texteLibre:$("#k-texte").value.trim(),
     supplements: { arriveeTardive: { apres: $("#k-tard-h").value.trim() || "22h", prix: +$("#k-tard-prix").value || 0, nom: "Arrivée après " + ($("#k-tard-h").value.trim() || "22h") },
                    departMatinal: { avant: $("#k-matin-h").value.trim() || "6h", prix: +$("#k-matin-prix").value || 0, nom: "Départ avant " + ($("#k-matin-h").value.trim() || "6h") } } });
