@@ -36,14 +36,6 @@
       }
     }
   },
-  "paiement": {
-    "titulaire": "",
-    "iban": "",
-    "bic": "",
-    "wero": "",
-    "communication": "{nom} {arrivee} {depart}",
-    "surPlace": ""
-  },
   "biens": {
     "villa": {
       "nom": "Hacienda Maxine",

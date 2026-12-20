@@ -9,7 +9,7 @@ Site des locations de vacances de la famille : la villa Hacienda Maxine (Alicant
 
 ## Mettre à jour les tarifs ou les avis
 1. Ouvrir https://www.maxineresort.com/gestion/ (les réglages en ligne se chargent automatiquement).
-2. Modifier, puis cliquer sur **Publier sur le site**. La première fois, coller une clé GitHub « fine-grained » limitée au dépôt `maxine-resort` avec la permission Contents : Read and write (onglet Publier).
+2. Modifier, puis cliquer sur **Publier sur le site**. La première fois, coller une clé GitHub « fine-grained » limitée au dépôt `maxine-resort` avec les permissions Contents : Read and write et Variables : Read and write (onglet Publier). Les coordonnées de paiement (IBAN, Wero) sont stockées dans la variable privée `PAIEMENT` du dépôt, jamais dans `config.json`.
 3. Le site est mis à jour en une à deux minutes. Sans clé : télécharger `config.json` et remplacer `site-web/config.json` sur `main`.
 
 ## Formulaires
