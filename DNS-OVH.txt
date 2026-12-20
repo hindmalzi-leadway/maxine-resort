@@ -1,0 +1,13 @@
+ZONE DNS OVH POUR maxineresort.com  (espace client OVH > Noms de domaine > maxineresort.com > Zone DNS)
+Supprimer d'abord les enregistrements A et AAAA existants sur le domaine nu (ceux qui pointent vers la page OVH par défaut), puis ajouter :
+
+Type   Sous-domaine   Cible
+A      (vide)         185.199.108.153
+A      (vide)         185.199.109.153
+A      (vide)         185.199.110.153
+A      (vide)         185.199.111.153
+CNAME  www            hindmalzi-leadway.github.io.
+
+Ensuite, côté GitHub : dépôt maxine-resort > Settings > Pages > Custom domain = www.maxineresort.com > Save,
+attendre la coche verte « DNS check successful », puis cocher « Enforce HTTPS ».
+Propagation : de quelques minutes à quelques heures.
