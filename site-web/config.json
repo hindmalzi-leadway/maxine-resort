@@ -6,7 +6,8 @@
     "facebook": "https://www.facebook.com/HaciendaMaxine/",
     "delaiReponse": "sous 24 h",
     "formulaire": {
-      "service": "web3forms",
+      "service": "n8n",
+      "url": "https://leadways.app.n8n.cloud/webhook/maxine-demande",
       "cle": "1ecb04bb-ce43-4e95-82c7-0718f6c25911",
       "copie": ""
     }

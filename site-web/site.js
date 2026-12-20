@@ -349,7 +349,12 @@
   }
   /* Envoi direct par le service de formulaire (clé dans config.json > contact.formulaire.cle),
      sinon repli : message préparé + ouverture de la messagerie du visiteur. */
-  function serviceFormulaire() { const f = (CFG.contact || {}).formulaire || {}; return f.cle && /^[\w-]{8,80}$/.test(f.cle) ? f : null; }
+  /* Deux services possibles : n8n (URL de webhook, prioritaire) ou Web3Forms (clé). */
+  function serviceFormulaire() {
+    const f = (CFG.contact || {}).formulaire || {};
+    if (f.url && /^https:\/\/[\w.-]+\/webhook\/[\w-]+\/?$/.test(f.url)) return Object.assign({}, f, { service: "n8n" });
+    return f.cle && /^[\w-]{8,80}$/.test(f.cle) ? Object.assign({}, f, { service: "web3forms" }) : null;
+  }
   function replierMessagerie(sujet, corps, recapId, texteId, mailtoId) {
     $(texteId).textContent = corps;
     $(mailtoId).href = `mailto:${CFG.contact.email}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
@@ -357,14 +362,18 @@
     $(recapId).scrollIntoView({ behavior:"smooth",block:"nearest" });
     toast("Message préparé. Ouvrez votre messagerie pour l’envoyer.");
   }
-  async function envoyer(sujet, corps, recapId, texteId, mailtoId, form, expediteur) {
+  async function envoyer(sujet, corps, recapId, texteId, mailtoId, form, expediteur, details) {
     const svc = serviceFormulaire();
     if (!svc) return replierMessagerie(sujet, corps, recapId, texteId, mailtoId);
     const bouton = form.querySelector("[type=submit]"), libelle = bouton.textContent;
     bouton.disabled = true; bouton.textContent = "Envoi en cours…";
     try {
-      const r = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" }) });
+      const k = CFG.conditions || {};
+      const envoi = svc.service === "n8n"
+        ? { url: svc.url, corps: Object.assign({ type: "message" }, details || {}, { nom: expediteur.nom, email: expediteur.email, sujet, recap: corps, hp: "",
+            conditions: { acomptePct: k.acomptePct, soldeJours: k.soldeJours, annulationJours: k.annulationJours, tvaPct: k.tvaPct, arrivee: k.arrivee, depart: k.depart, texteLibre: k.texteLibre } }) }
+        : { url: "https://api.web3forms.com/submit", corps: { access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" } };
+      const r = await fetch(envoi.url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(envoi.corps) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.success) throw new Error(j.message || r.status);
       form.querySelectorAll("input:not([type=hidden]), textarea, select").forEach(el => { if (el.type === "checkbox") el.checked = false; else if (el.type !== "number") el.value = ""; });
@@ -410,7 +419,8 @@ ${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).jo
 ${$("#f-msg").value.trim() ? $("#f-msg").value.trim() + "\n\n" : ""}${$("#f-nom").value} · ${$("#f-mail").value}${$("#f-tel").value ? " · " + $("#f-tel").value : ""}
 
 Merci d'avance pour votre retour.`;
-      envoyer(sujet, corps, "#d-recap", "#d-texte", "#d-mailto", fd, { nom: $("#f-nom").value.trim(), email: $("#f-mail").value.trim() });
+      envoyer(sujet, corps, "#d-recap", "#d-texte", "#d-mailto", fd, { nom: $("#f-nom").value.trim(), email: $("#f-mail").value.trim() },
+        { type: "demande", bien: BIEN, bienNom: b.nom, arrivee: selIn, depart: selOut, personnes: pers, adultes: ad, enfants: en, tel: $("#f-tel").value.trim(), message: $("#f-msg").value.trim(), estimation: est, caution: +b.caution || 0 });
     });
     $("#d-copier").addEventListener("click", () => copier($("#d-texte").textContent));
   }
@@ -430,7 +440,8 @@ Note : ${$("#v-note").value} sur 5
 ${$("#v-texte").value.trim()}
 
 ${$("#v-nom").value} · ${$("#v-mail").value}`;
-      envoyer(sujet, corps, "#v-recap", "#v-texte-recap", "#v-mailto", fv, { nom: $("#v-nom").value.trim(), email: $("#v-mail").value.trim() });
+      envoyer(sujet, corps, "#v-recap", "#v-texte-recap", "#v-mailto", fv, { nom: $("#v-nom").value.trim(), email: $("#v-mail").value.trim() },
+        { type: "avis", bien: BIEN, bienNom: b.nom, message: $("#v-texte").value.trim(), note: +$("#v-note").value, mois: $("#v-mois").value });
     });
     $("#v-copier").addEventListener("click", () => copier($("#v-texte-recap").textContent));
   }
@@ -444,7 +455,8 @@ ${$("#v-nom").value} · ${$("#v-mail").value}`;
 ${$("#c-msg").value.trim()}
 
 ${$("#c-nom").value} · ${$("#c-mail").value}`;
-      envoyer(sujet, corps, "#c-recap", "#c-texte", "#c-mailto", fc, { nom: $("#c-nom").value.trim(), email: $("#c-mail").value.trim() });
+      envoyer(sujet, corps, "#c-recap", "#c-texte", "#c-mailto", fc, { nom: $("#c-nom").value.trim(), email: $("#c-mail").value.trim() },
+        { type: "message", message: $("#c-msg").value.trim(), sujet });
     });
     $("#c-copier").addEventListener("click", () => copier($("#c-texte").textContent));
   }
