@@ -113,7 +113,8 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>WhatsApp, numéro international (affiché si rempli)<input type="tel" id="c-wa" placeholder="+34 …"></label>
         <label>Page Facebook<input type="url" id="c-fb"></label>
         <label>Délai de réponse annoncé<input type="text" id="c-delai" placeholder="sous 24 h"></label>
-        <label>Clé Web3Forms (envoi direct des formulaires ; vide = ouverture de la messagerie du visiteur)<input type="text" id="c-cle" placeholder="clé reçue par e-mail sur web3forms.com" autocomplete="off"></label>
+        <label>Clé Web3Forms (envoi direct des formulaires ; vide = ouverture de la messagerie du visiteur)<input type="text" id="c-cle" placeholder="clé du formulaire sur web3forms.com" autocomplete="off"></label>
+        <label>Copie de chaque message à (e-mail, facultatif)<input type="email" id="c-copie" placeholder="adresse en copie"></label>
       </div>
     </div>
     <div class="carte">
@@ -343,7 +344,7 @@ $$(".onglets button").forEach(b => b.addEventListener("click", () => {
 /* ----- formulaire → CFG ----- */
 function remplir(){
   const c = CFG.contact, k = CFG.conditions;
-  $("#c-email").value=c.email||""; $("#c-tel").value=c.telephone||""; $("#c-wa").value=c.whatsapp||""; $("#c-fb").value=c.facebook||""; $("#c-delai").value=c.delaiReponse||""; $("#c-cle").value=(c.formulaire||{}).cle||""; chargerPaiement();
+  $("#c-email").value=c.email||""; $("#c-tel").value=c.telephone||""; $("#c-wa").value=c.whatsapp||""; $("#c-fb").value=c.facebook||""; $("#c-delai").value=c.delaiReponse||""; $("#c-cle").value=(c.formulaire||{}).cle||""; $("#c-copie").value=(c.formulaire||{}).copie||""; chargerPaiement();
   $("#k-acompte").value=k.acomptePct; $("#k-solde").value=k.soldeJours; $("#k-annul").value=k.annulationJours; $("#k-tva").value=k.tvaPct??10; $("#k-arrivee").value=k.arrivee; $("#k-depart").value=k.depart; $("#k-animaux").value=k.animaux||""; $("#k-texte").value=k.texteLibre||"";
   const sp = k.supplements || {}; $("#k-tard-h").value=(sp.arriveeTardive||{}).apres||"22h"; $("#k-tard-prix").value=(sp.arriveeTardive||{}).prix??0; $("#k-matin-h").value=(sp.departMatinal||{}).avant||"6h"; $("#k-matin-prix").value=(sp.departMatinal||{}).prix??0;
   for (const id of ["villa","appartement"]) rendreBien(id);
@@ -351,7 +352,7 @@ function remplir(){
   $("#etat").textContent = localStorage.getItem(HM.CLE) ? "Brouillon non publié sur cet appareil." : "Réglages actuellement en ligne.";
 }
 function lire(){
-  Object.assign(CFG.contact, { email:$("#c-email").value.trim(), telephone:$("#c-tel").value.trim(), whatsapp:$("#c-wa").value.trim(), facebook:$("#c-fb").value.trim(), delaiReponse:$("#c-delai").value.trim(), formulaire:{ service:"web3forms", cle:$("#c-cle").value.trim() } });
+  Object.assign(CFG.contact, { email:$("#c-email").value.trim(), telephone:$("#c-tel").value.trim(), whatsapp:$("#c-wa").value.trim(), facebook:$("#c-fb").value.trim(), delaiReponse:$("#c-delai").value.trim(), formulaire:{ service:"web3forms", cle:$("#c-cle").value.trim(), copie:$("#c-copie").value.trim() } });
   delete CFG.paiement; // jamais dans le fichier public
   Object.assign(CFG.conditions, { acomptePct:+$("#k-acompte").value, soldeJours:+$("#k-solde").value, annulationJours:+$("#k-annul").value, tvaPct:+$("#k-tva").value||0, arrivee:$("#k-arrivee").value.trim(), depart:$("#k-depart").value.trim(), animaux:$("#k-animaux").value.trim(), texteLibre:$("#k-texte").value.trim(),
     supplements: { arriveeTardive: { apres: $("#k-tard-h").value.trim() || "22h", prix: +$("#k-tard-prix").value || 0, nom: "Arrivée après " + ($("#k-tard-h").value.trim() || "22h") },

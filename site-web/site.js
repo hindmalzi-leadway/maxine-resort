@@ -364,7 +364,7 @@
     bouton.disabled = true; bouton.textContent = "Envoi en cours…";
     try {
       const r = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" }) });
+        body: JSON.stringify(Object.assign({ access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" }, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(svc.copie || "") ? { ccemail: svc.copie } : {})) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.success) throw new Error(j.message || r.status);
       form.querySelectorAll("input:not([type=hidden]), textarea, select").forEach(el => { if (el.type === "checkbox") el.checked = false; else if (el.type !== "number") el.value = ""; });
