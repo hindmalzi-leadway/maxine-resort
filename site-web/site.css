@@ -242,6 +242,7 @@ textarea{min-height:100px;resize:vertical}
 .recap.show{display:block}
 .recap pre{white-space:pre-wrap;font:inherit;font-size:.9rem;margin:0 0 1rem;color:var(--texte-2)}
 .recap .actions{margin-top:0}
+.recap .ok{margin:0;font-size:.95rem;line-height:1.5}
 @media (max-width:960px){.demande .grid{grid-template-columns:1fr}.mois2{grid-template-columns:1fr}}
 @media (max-width:560px){.champs,.dates-aff{grid-template-columns:1fr}.form{padding:1.3rem}}
 

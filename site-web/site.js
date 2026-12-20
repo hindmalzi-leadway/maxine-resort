@@ -254,6 +254,7 @@
     if (e.extraPers > 0) lignes += `<div class="ligne"><span>${e.extraPers} personne${e.extraPers > 1 ? "s" : ""} au-delà de ${b.persInclus} · ${eur(b.supplementPers)} × ${e.nuits} nuits</span><span>${eur(e.supplement)}</span></div>`;
     else lignes += `<div class="ligne"><span>${pers} personne${pers > 1 ? "s" : ""} (${b.persInclus} incluses dans le prix)</span><span>inclus</span></div>`;
     (e.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
+    if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(e.menage)}</span></div>`;
     if (b.caution) lignes += `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
@@ -343,13 +344,41 @@
     if (!form.checkValidity()) { form.reportValidity(); return false; }
     return [...form.querySelectorAll("[required]")].every(el => el.value.trim() !== "");
   }
-  function envoyer(sujet, corps, recapId, texteId, mailtoId) {
+  /* Envoi direct par le service de formulaire (clé dans config.json > contact.formulaire.cle),
+     sinon repli : message préparé + ouverture de la messagerie du visiteur. */
+  function serviceFormulaire() { const f = (CFG.contact || {}).formulaire || {}; return f.cle && /^[\w-]{8,80}$/.test(f.cle) ? f : null; }
+  function replierMessagerie(sujet, corps, recapId, texteId, mailtoId) {
     $(texteId).textContent = corps;
     $(mailtoId).href = `mailto:${CFG.contact.email}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
     $(recapId).classList.add("show");
     $(recapId).scrollIntoView({ behavior:"smooth",block:"nearest" });
-    // Aucun envoi automatique ni succès fictif : le visiteur valide l'e-mail lui-même.
     toast("Message préparé. Ouvrez votre messagerie pour l’envoyer.");
+  }
+  async function envoyer(sujet, corps, recapId, texteId, mailtoId, form, expediteur) {
+    const svc = serviceFormulaire();
+    if (!svc) return replierMessagerie(sujet, corps, recapId, texteId, mailtoId);
+    const bouton = form.querySelector("[type=submit]"), libelle = bouton.textContent;
+    bouton.disabled = true; bouton.textContent = "Envoi en cours…";
+    try {
+      const r = await fetch("https://api.web3forms.com/submit", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.success) throw new Error(j.message || r.status);
+      form.querySelectorAll("input:not([type=hidden]), textarea, select").forEach(el => { if (el.type === "checkbox") el.checked = false; else if (el.type !== "number") el.value = ""; });
+      const ok = $(recapId); ok.classList.add("show");
+      ok.innerHTML = `<p class="ok"><b>Votre message est bien parti.</b><br>Nous vous répondons ${esc(CFG.contact.delaiReponse || "rapidement")} à l'adresse ${esc(expediteur.email)}. Rien n'est réservé ni payé à ce stade.</p>`;
+      ok.scrollIntoView({ behavior:"smooth", block:"nearest" });
+      toast("Demande envoyée. Merci !");
+    } catch (err) {
+      toast("L’envoi direct n’a pas fonctionné, ouvrez votre messagerie pour l’envoyer.");
+      replierMessagerie(sujet, corps, recapId, texteId, mailtoId);
+    } finally { bouton.disabled = false; bouton.textContent = libelle; }
+  }
+  function libellerBoutons() {
+    if (!serviceFormulaire()) return;
+    const L = { "#form-demande": "Envoyer ma demande", "#form-avis": "Envoyer mon avis", "#form-contact": "Envoyer mon message" };
+    Object.entries(L).forEach(([sel, txt]) => { const b = $(sel + " [type=submit]"); if (b) b.textContent = txt; });
+    $$(".note-p[data-note]").forEach(p => { p.textContent = p.dataset.note; });
   }
   const fd = $("#form-demande");
   if (fd) {
@@ -373,12 +402,12 @@ Nous aimerions séjourner à ${b.nom}.
 Arrivée : ${fmtLong(selIn)}
 Départ : ${fmtLong(selOut)} (${est.nuits} nuit${est.nuits > 1 ? "s" : ""})
 Voyageurs : ${$("#f-ad").value} adulte(s), ${$("#f-enf").value || 0} enfant(s)
-${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}Estimation vue sur le site : ${eur(est.total)}
+${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}Estimation vue sur le site : ${eur(est.total)}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
 
 ${$("#f-msg").value.trim() ? $("#f-msg").value.trim() + "\n\n" : ""}${$("#f-nom").value} · ${$("#f-mail").value}${$("#f-tel").value ? " · " + $("#f-tel").value : ""}
 
 Merci d'avance pour votre retour.`;
-      envoyer(sujet, corps, "#d-recap", "#d-texte", "#d-mailto");
+      envoyer(sujet, corps, "#d-recap", "#d-texte", "#d-mailto", fd, { nom: $("#f-nom").value.trim(), email: $("#f-mail").value.trim() });
     });
     $("#d-copier").addEventListener("click", () => copier($("#d-texte").textContent));
   }
@@ -398,7 +427,7 @@ Note : ${$("#v-note").value} sur 5
 ${$("#v-texte").value.trim()}
 
 ${$("#v-nom").value} · ${$("#v-mail").value}`;
-      envoyer(sujet, corps, "#v-recap", "#v-texte-recap", "#v-mailto");
+      envoyer(sujet, corps, "#v-recap", "#v-texte-recap", "#v-mailto", fv, { nom: $("#v-nom").value.trim(), email: $("#v-mail").value.trim() });
     });
     $("#v-copier").addEventListener("click", () => copier($("#v-texte-recap").textContent));
   }
@@ -412,10 +441,10 @@ ${$("#v-nom").value} · ${$("#v-mail").value}`;
 ${$("#c-msg").value.trim()}
 
 ${$("#c-nom").value} · ${$("#c-mail").value}`;
-      envoyer(sujet, corps, "#c-recap", "#c-texte", "#c-mailto");
+      envoyer(sujet, corps, "#c-recap", "#c-texte", "#c-mailto", fc, { nom: $("#c-nom").value.trim(), email: $("#c-mail").value.trim() });
     });
     $("#c-copier").addEventListener("click", () => copier($("#c-texte").textContent));
   }
 
-  HM.charger().then(appliquer).catch(() => toast("Impossible de charger les tarifs. Contactez-nous directement."));
+  HM.charger().then(c => { appliquer(c); libellerBoutons(); }).catch(() => toast("Impossible de charger les tarifs. Contactez-nous directement."));
 })();

@@ -4,7 +4,11 @@
     "telephone": "",
     "whatsapp": "",
     "facebook": "https://www.facebook.com/HaciendaMaxine/",
-    "delaiReponse": "sous 24 h"
+    "delaiReponse": "sous 24 h",
+    "formulaire": {
+      "service": "web3forms",
+      "cle": ""
+    }
   },
   "conditions": {
     "acomptePct": 30,
@@ -34,6 +38,7 @@
       "minNuits": 7,
       "prixBase": 260,
       "caution": 800,
+      "fraisMenage": 0,
       "periodes": [
         {
           "nom": "Printemps",
@@ -77,6 +82,7 @@
       "minNuits": 4,
       "prixBase": 95,
       "caution": 300,
+      "fraisMenage": 0,
       "periodes": [
         {
           "nom": "Printemps",

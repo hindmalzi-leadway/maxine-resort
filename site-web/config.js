@@ -8,7 +8,11 @@
     "telephone": "",
     "whatsapp": "",
     "facebook": "https://www.facebook.com/HaciendaMaxine/",
-    "delaiReponse": "sous 24 h"
+    "delaiReponse": "sous 24 h",
+    "formulaire": {
+      "service": "web3forms",
+      "cle": ""
+    }
   },
   "conditions": {
     "acomptePct": 30,
@@ -38,6 +42,7 @@
       "minNuits": 7,
       "prixBase": 260,
       "caution": 800,
+      "fraisMenage": 0,
       "periodes": [
         {
           "nom": "Printemps",
@@ -81,6 +86,7 @@
       "minNuits": 4,
       "prixBase": 95,
       "caution": 300,
+      "fraisMenage": 0,
       "periodes": [
         {
           "nom": "Printemps",
@@ -743,7 +749,9 @@
     const supplement = extra * nuits;
     const lignesExtras = (extras || []).map(x => ({ nom: x.nom, montant: x.unite === "nuit" ? (+x.prix || 0) * nuits : (+x.prix || 0), unite: x.unite || "sejour", prix: +x.prix || 0 }));
     const totalExtras = lignesExtras.reduce((a, x) => a + x.montant, 0);
-    return { sejour: total, supplement, extras: lignesExtras, totalExtras, total: total + supplement + totalExtras, nuits, minNuits, bloquees, moyenne: Math.round((total + supplement + totalExtras) / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    const menage = Math.max(0, +bien.fraisMenage || 0);
+    const tout = total + supplement + totalExtras + menage;
+    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, total: tout, nuits, minNuits, bloquees, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 
