@@ -230,6 +230,7 @@ textarea{min-height:100px;resize:vertical}
 .dates-aff b{font-size:.96rem;font-weight:500}
 .estim{background:var(--carte-2);border-radius:var(--rayon);padding:1.1rem 1.2rem;margin:1.2rem 0;display:grid;gap:.4rem}
 .estim .ligne{display:flex;justify-content:space-between;gap:1rem;font-size:.92rem;color:var(--texte-2)}
+.estim .ligne.detail{font-size:.82rem;color:var(--gris)}
 .estim .total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ligne-2);padding-top:.7rem;margin-top:.3rem}
 .estim .total b{font-family:var(--serif);font-size:1.9rem;font-weight:400}
 .estim .total small{color:var(--gris);font-size:.8rem}

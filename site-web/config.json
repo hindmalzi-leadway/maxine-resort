@@ -14,6 +14,7 @@
     "acomptePct": 30,
     "soldeJours": 30,
     "annulationJours": 60,
+    "tvaPct": 10,
     "arrivee": "16h – 22h",
     "depart": "avant 10h",
     "animaux": "Sur demande",

@@ -82,7 +82,7 @@
     const faq = $("#faq-conditions");
     if (faq && BIEN) {
       const b = B[BIEN];
-      faq.textContent = `Un acompte de ${k.acomptePct} % confirme la réservation, le solde est dû ${k.soldeJours} jours avant l'arrivée${b.caution ? `, et une caution de ${eur(b.caution)} vous est demandée puis restituée après l'état des lieux` : ""}. Annulation sans frais jusqu'à ${k.annulationJours} jours avant l'arrivée. Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
+      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde est dû ${k.soldeJours} jours avant l'arrivée${b.caution ? `, et une caution de ${eur(b.caution)} vous est demandée puis restituée après l'état des lieux` : ""}. Annulation sans frais jusqu'à ${k.annulationJours} jours avant l'arrivée. Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
     }
     if (BIEN) { tableauTarifs(); preselection(); initCalendrier(); dessinerOptions(); estimer(); }
     initFinder(); dessinerAvis();
@@ -255,10 +255,11 @@
     else lignes += `<div class="ligne"><span>${pers} personne${pers > 1 ? "s" : ""} (${b.persInclus} incluses dans le prix)</span><span>inclus</span></div>`;
     (e.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
     if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(e.menage)}</span></div>`;
+    if (e.tvaPct > 0) lignes += `<div class="ligne detail"><span>Hors TVA</span><span>${eur(e.horsTva)}</span></div><div class="ligne detail"><span>TVA espagnole ${e.tvaPct} %</span><span>${eur(e.tva)}</span></div>`;
     if (b.caution) lignes += `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
-    $("#estim-sous").textContent = `soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
+    $("#estim-sous").textContent = `${e.tvaPct > 0 ? "TVA incluse · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
     if (e.bloquees) warn.textContent = "Ces dates comprennent des nuits indisponibles.";
     else if (pers <= b.max && e.nuits < e.minNuits) warn.textContent = `Sur ces dates, nous louons à partir de ${e.minNuits} nuits. Écrivez-nous quand même, on regarde ce qui est possible.`;
   }
@@ -402,7 +403,7 @@ Nous aimerions séjourner à ${b.nom}.
 Arrivée : ${fmtLong(selIn)}
 Départ : ${fmtLong(selOut)} (${est.nuits} nuit${est.nuits > 1 ? "s" : ""})
 Voyageurs : ${$("#f-ad").value} adulte(s), ${$("#f-enf").value || 0} enfant(s)
-${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}Estimation vue sur le site : ${eur(est.total)}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
+${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}${est.tvaPct > 0 ? "Hors TVA : " + eur(est.horsTva) + " · TVA " + est.tvaPct + " % : " + eur(est.tva) + "\n" : ""}Estimation vue sur le site : ${eur(est.total)}${est.tvaPct > 0 ? " TVA incluse" : ""}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
 
 ${$("#f-msg").value.trim() ? $("#f-msg").value.trim() + "\n\n" : ""}${$("#f-nom").value} · ${$("#f-mail").value}${$("#f-tel").value ? " · " + $("#f-tel").value : ""}
 
@@ -446,5 +447,5 @@ ${$("#c-nom").value} · ${$("#c-mail").value}`;
     $("#c-copier").addEventListener("click", () => copier($("#c-texte").textContent));
   }
 
-  HM.charger().then(c => { appliquer(c); libellerBoutons(); }).catch(() => toast("Impossible de charger les tarifs. Contactez-nous directement."));
+  HM.charger().then(c => { HM.TVA = +((c.conditions || {}).tvaPct) || 0; appliquer(c); libellerBoutons(); }).catch(() => toast("Impossible de charger les tarifs. Contactez-nous directement."));
 })();

@@ -18,6 +18,7 @@
     "acomptePct": 30,
     "soldeJours": 30,
     "annulationJours": 60,
+    "tvaPct": 10,
     "arrivee": "16h – 22h",
     "depart": "avant 10h",
     "animaux": "Sur demande",
@@ -751,9 +752,13 @@
     const totalExtras = lignesExtras.reduce((a, x) => a + x.montant, 0);
     const menage = Math.max(0, +bien.fraisMenage || 0);
     const tout = total + supplement + totalExtras + menage;
-    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, total: tout, nuits, minNuits, bloquees, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    /* Les prix affichés sont TTC ; la TVA (tvaPct, Espagne 10 %) est extraite pour le détail. */
+    const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
+    const horsTva = pct ? Math.round(tout / (1 + pct / 100)) : tout;
+    const tva = tout - horsTva;
+    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 
-  window.HM = { CLE, DEFAUTS, charger, enregistrerLocal, effacerLocal, prixPour, periodePour, bloquePour, prixMini, estimer, eur, clone };
+  window.HM = { TVA: 0, CLE, DEFAUTS, charger, enregistrerLocal, effacerLocal, prixPour, periodePour, bloquePour, prixMini, estimer, eur, clone };
 })();
