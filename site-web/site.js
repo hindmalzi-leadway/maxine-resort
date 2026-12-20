@@ -70,7 +70,8 @@
     for (const id of Object.keys(B)) {
       const b = B[id];
       set(`${id}.max`, `${b.max} personnes`); set(`${id}.minNuits`, `${b.minNuits} nuits`); set(`${id}.caution`, b.caution ? eur(b.caution) : "aucune");
-      set(`${id}.persInclus`, `${b.persInclus}`); set(`${id}.supplementPers`, eur(b.supplementPers)); set(`${id}.prixBase`, eur(b.prixBase));
+      set(`${id}.persInclus`, `${b.persInclus}`); set(`${id}.supplementPers`, eur(b.supplementPers)); set(`${id}.prixBase`, b.prixBase > 0 ? eur(b.prixBase) : "sur demande"); set(`${id}.menage`, b.fraisMenage > 0 ? eur(b.fraisMenage) : "inclus");
+      const rg = $(`#reglement-liste`); if (rg && id === BIEN) { const lignes = String(b.reglement || "").split(/\n+/).map(t => t.trim()).filter(Boolean); rg.innerHTML = lignes.map(t => `<li>${esc(t)}</li>`).join(""); const secR = $("#reglement"); if (secR) secR.hidden = lignes.length === 0; }
     }
     set("arrivee-depart", `${k.arrivee} / ${k.depart}`); set("arrivee", k.arrivee); set("depart", k.depart); set("animaux", k.animaux || "Sur demande");
     set("acompte", `${k.acomptePct} %`); set("solde", `${k.soldeJours} jours`); set("annulation", `${k.annulationJours} jours`); set("delai", c.delaiReponse || "rapidement");
@@ -96,12 +97,12 @@
     const fd = v => new Date(v + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
     box.innerHTML = `<table><thead><tr><th>Période</th><th>Dates</th><th>Séjour minimum</th><th>Prix par nuit*</th></tr></thead><tbody>` +
       per.map(p => `<tr><td><strong>${esc(p.nom || "Période")}</strong></td><td>du ${fd(p.debut)} au ${fd(p.fin)}</td><td>${esc(p.minNuits || b.minNuits)} nuits</td><td><b>${eur(p.prix)}</b></td></tr>`).join("") +
-      `<tr><td><strong>Reste de l'année</strong></td><td>en dehors des périodes ci-dessus</td><td>${esc(b.minNuits)} nuits</td><td><b>${eur(b.prixBase)}</b></td></tr></tbody></table>`;
+      `<tr><td><strong>Reste de l'année</strong></td><td>en dehors des périodes ci-dessus</td><td>${esc(b.minNuits)} nuits</td><td><b>${b.prixBase > 0 ? eur(b.prixBase) : "Sur demande"}</b></td></tr></tbody></table>`;
     const r = $("#tarifs-regles"); if (r) r.innerHTML = `
       <div><b>*Prix pour ${esc(b.persInclus)} personnes</b>Au-delà, comptez ${eur(b.supplementPers)} par personne et par nuit, jusqu'à ${esc(b.max)} personnes.</div>
       <div><b>Caution</b>${b.caution ? eur(b.caution) + ", bloquée à l'arrivée et restituée après l'état des lieux." : "Aucune caution demandée."}</div>
       <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l'arrivée.</div>
-      <div><b>Horaires</b>Arrivée ${esc(CFG.conditions.arrivee)}, départ ${esc(CFG.conditions.depart)}. ${esc(listeSupplements(b).join(" "))}</div>`;
+      <div><b>Horaires</b>Arrivée ${esc(CFG.conditions.arrivee)}, départ ${esc(CFG.conditions.depart)}. ${esc(listeSupplements(b).join(" "))}</div>${b.fraisMenage > 0 ? `<div><b>Ménage</b>Ménage de fin de séjour : ${eur(b.fraisMenage)} par séjour, ajouté à l'estimation.</div>` : ""}${b.noteTarifs ? `<div><b>Bon à savoir</b>${esc(b.noteTarifs)}</div>` : ""}`;
   }
 
   /* ---------- estimation : position adaptée au parcours ---------- */
@@ -250,6 +251,7 @@
     const warn = $("#estim-warn"); warn.textContent = "";
     if (pers > b.max) warn.textContent = `Le logement accueille ${b.max} personnes au maximum.`;
     if (!e) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>Sélectionnez vos dates dans le calendrier</span><span></span></div>`; $("#estim-total").textContent = "—"; $("#estim-sous").textContent = ""; return; }
+    if (e.surDemande) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""} · ${fmtCourt(selIn)} → ${fmtCourt(selOut)}</span><span></span></div><div class="ligne"><span>Pour ces dates, le prix est établi sur demande${b.noteTarifs ? ". " + esc(b.noteTarifs) : ""}</span><span></span></div>${b.caution ? `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>` : ""}`; $("#estim-total").textContent = "Sur demande"; $("#estim-sous").textContent = "Envoyez votre demande, nous vous répondons avec un prix."; return; }
     let lignes = `<div class="ligne"><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""} · ${fmtCourt(selIn)} → ${fmtCourt(selOut)}</span><span>${eur(e.sejour)}</span></div>`;
     if (e.extraPers > 0) lignes += `<div class="ligne"><span>${e.extraPers} personne${e.extraPers > 1 ? "s" : ""} au-delà de ${b.persInclus} · ${eur(b.supplementPers)} × ${e.nuits} nuits</span><span>${eur(e.supplement)}</span></div>`;
     else lignes += `<div class="ligne"><span>${pers} personne${pers > 1 ? "s" : ""} (${b.persInclus} incluses dans le prix)</span><span>inclus</span></div>`;
@@ -266,7 +268,7 @@
   ["#f-ad", "#f-enf"].forEach(s => { const el = $(s); if (el) el.addEventListener("input", estimer); });
 
   /* ---------- avis : fenêtre stable et consultation intégrale ---------- */
-  const NOM_BIEN = { villa: "Hacienda Maxine", appartement: "Appartement de Piles" };
+  const NOM_BIEN = { villa: "Maxine Resort Hacienda Alicante", appartement: "Maxine Resort Platja de Piles" };
   const fmtMois = m => { if (!m) return ""; const [y, mo] = m.split("-"); return `${MOIS[+mo - 1] || ""} ${y}`.trim(); };
   function dessinerAvis() {
     const sec = $(".avis"), piste = $("#avis-piste"); if (!sec || !piste) return;
@@ -403,7 +405,7 @@ Nous aimerions séjourner à ${b.nom}.
 Arrivée : ${fmtLong(selIn)}
 Départ : ${fmtLong(selOut)} (${est.nuits} nuit${est.nuits > 1 ? "s" : ""})
 Voyageurs : ${$("#f-ad").value} adulte(s), ${$("#f-enf").value || 0} enfant(s)
-${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}${est.tvaPct > 0 ? "Hors TVA : " + eur(est.horsTva) + " · TVA " + est.tvaPct + " % : " + eur(est.tva) + "\n" : ""}Estimation vue sur le site : ${eur(est.total)}${est.tvaPct > 0 ? " TVA incluse" : ""}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
+${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 && !est.surDemande ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}${est.tvaPct > 0 && !est.surDemande ? "Hors TVA : " + eur(est.horsTva) + " · TVA " + est.tvaPct + " % : " + eur(est.tva) + "\n" : ""}${est.surDemande ? "Prix : sur demande pour ces dates" : "Estimation vue sur le site : " + eur(est.total) + (est.tvaPct > 0 ? " TVA incluse" : "")}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
 
 ${$("#f-msg").value.trim() ? $("#f-msg").value.trim() + "\n\n" : ""}${$("#f-nom").value} · ${$("#f-mail").value}${$("#f-tel").value ? " · " + $("#f-tel").value : ""}
 

@@ -22,7 +22,7 @@
     "arrivee": "16h – 22h",
     "depart": "avant 10h",
     "animaux": "Sur demande",
-    "texteLibre": "Taxe de séjour et ménage de fin de séjour inclus. Linge de lit et de bain fournis.",
+    "texteLibre": "Taxe de séjour incluse. Linge de lit et de bain fournis.",
     "supplements": {
       "arriveeTardive": {
         "apres": "22h",
@@ -38,12 +38,12 @@
   },
   "biens": {
     "villa": {
-      "nom": "Hacienda Maxine",
+      "nom": "Maxine Resort Hacienda Alicante",
       "max": 8,
       "minNuits": 7,
       "prixBase": 260,
       "caution": 800,
-      "fraisMenage": 0,
+      "fraisMenage": 150,
       "periodes": [
         {
           "nom": "Printemps",
@@ -82,32 +82,32 @@
       ]
     },
     "appartement": {
-      "nom": "Appartement de Piles",
+      "nom": "Maxine Resort Platja de Piles",
       "max": 6,
       "minNuits": 4,
-      "prixBase": 95,
-      "caution": 300,
-      "fraisMenage": 0,
+      "prixBase": 0,
+      "caution": 600,
+      "fraisMenage": 100,
       "periodes": [
         {
           "nom": "Printemps",
           "debut": "2027-04-01",
           "fin": "2027-06-30",
-          "prix": 140,
+          "prix": 110,
           "minNuits": 5
         },
         {
           "nom": "Haute saison",
           "debut": "2027-07-01",
           "fin": "2027-08-31",
-          "prix": 195,
+          "prix": 130,
           "minNuits": 7
         },
         {
           "nom": "Arrière-saison",
           "debut": "2027-09-01",
           "fin": "2027-09-30",
-          "prix": 140,
+          "prix": 110,
           "minNuits": 5
         }
       ],
@@ -740,9 +740,9 @@
     if (!Number.isFinite(+start) || !Number.isFinite(+end) || iso(start) !== arrivee || iso(end) !== depart || (Date.parse(depart)-Date.parse(arrivee))/86400000 > 366) return null;
     const extra = Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) * (+bien.supplementPers || 0);
     const d = new Date(arrivee + "T12:00:00"), fin = new Date(depart + "T12:00:00");
-    let total = 0, nuits = 0, minNuits = +bien.minNuits || 1, bloquees = 0;
+    let total = 0, nuits = 0, minNuits = +bien.minNuits || 1, bloquees = 0, sansPrix = 0;
     while (d < fin) {
-      const s = iso(d); total += prixPour(bien, s); nuits++;
+      const s = iso(d); const pn = prixPour(bien, s); if (pn > 0) total += pn; else sansPrix++; nuits++;
       const p = periodePour(bien, s); if (p && +p.minNuits > minNuits) minNuits = +p.minNuits;
       if (bloquePour(bien, s)) bloquees++;
       d.setDate(d.getDate() + 1);
@@ -756,7 +756,7 @@
     const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
     const horsTva = pct ? Math.round(tout / (1 + pct / 100)) : tout;
     const tva = tout - horsTva;
-    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 

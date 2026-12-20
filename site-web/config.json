@@ -18,7 +18,7 @@
     "arrivee": "16h – 22h",
     "depart": "avant 10h",
     "animaux": "Sur demande",
-    "texteLibre": "Taxe de séjour et ménage de fin de séjour inclus. Linge de lit et de bain fournis.",
+    "texteLibre": "Taxe de séjour incluse. Linge de lit et de bain fournis.",
     "supplements": {
       "arriveeTardive": {
         "apres": "22h",
@@ -34,12 +34,12 @@
   },
   "biens": {
     "villa": {
-      "nom": "Hacienda Maxine",
+      "nom": "Maxine Resort Hacienda Alicante",
       "max": 8,
       "minNuits": 7,
       "prixBase": 260,
       "caution": 800,
-      "fraisMenage": 0,
+      "fraisMenage": 150,
       "periodes": [
         {
           "nom": "Printemps",
@@ -75,35 +75,37 @@
           "unite": "nuit",
           "aide": "Possible en hiver, sur demande, pour nager dans une eau tempérée."
         }
-      ]
+      ],
+      "reglement": "Maison non fumeur à l'intérieur ; cendriers à disposition sur les terrasses.\nPas de fête ni de musique forte ; calme demandé entre 22h et 8h par respect pour le voisinage.\nLe nombre de personnes indiqué dans la réservation ne peut pas être dépassé sans notre accord.\nPiscine et jacuzzi : les enfants restent sous la surveillance d'un adulte, pas de plongeon ni de verre au bord de l'eau.\nAnimaux uniquement sur demande et avec notre accord préalable.\nMerci de laisser la cuisine propre, la vaisselle faite et les poubelles triées au départ.\nToute casse ou dégradation est à signaler ; elle est retenue sur la caution si nécessaire.",
+      "noteTarifs": ""
     },
     "appartement": {
-      "nom": "Appartement de Piles",
+      "nom": "Maxine Resort Platja de Piles",
       "max": 6,
       "minNuits": 4,
-      "prixBase": 95,
-      "caution": 300,
-      "fraisMenage": 0,
+      "prixBase": 0,
+      "caution": 600,
+      "fraisMenage": 100,
       "periodes": [
         {
           "nom": "Printemps",
           "debut": "2027-04-01",
           "fin": "2027-06-30",
-          "prix": 140,
+          "prix": 110,
           "minNuits": 5
         },
         {
           "nom": "Haute saison",
           "debut": "2027-07-01",
           "fin": "2027-08-31",
-          "prix": 195,
+          "prix": 130,
           "minNuits": 7
         },
         {
           "nom": "Arrière-saison",
           "debut": "2027-09-01",
           "fin": "2027-09-30",
-          "prix": 140,
+          "prix": 110,
           "minNuits": 5
         }
       ],
@@ -111,7 +113,9 @@
       "persInclus": 4,
       "supplementPers": 15,
       "sousTitre": "Appartement · Platja de Piles",
-      "options": []
+      "options": [],
+      "reglement": "Appartement non fumeur ; il est possible de fumer sur la terrasse.\nPas de fête ni de musique forte ; calme demandé entre 22h et 8h, la résidence est familiale.\nLe nombre de personnes indiqué dans la réservation ne peut pas être dépassé sans notre accord.\nPiscine de la résidence : règlement de la copropriété à respecter, enfants sous la surveillance d'un adulte.\nAnimaux uniquement sur demande et avec notre accord préalable.\nMerci de laisser l'appartement propre, la vaisselle faite et les poubelles triées au départ.\nToute casse ou dégradation est à signaler ; elle est retenue sur la caution si nécessaire.",
+      "noteTarifs": "En dehors de l'été, prix sur demande. Location au mois possible de septembre à fin juin."
     }
   },
   "avis": {
