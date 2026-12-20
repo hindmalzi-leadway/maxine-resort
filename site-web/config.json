@@ -28,7 +28,7 @@
       "departMatinal": {
         "avant": "6h",
         "prix": 20,
-        "nom": "Départ avant 6h du matin"
+        "nom": "Départ avant 6h"
       }
     }
   },
@@ -69,7 +69,7 @@
       "sousTitre": "Villa · Hauteurs d’Alicante",
       "options": [
         {
-          "id": "chauffage",
+          "id": "chauffage-de-la-piscine",
           "nom": "Chauffage de la piscine",
           "prix": 30,
           "unite": "nuit",
