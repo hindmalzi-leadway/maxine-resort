@@ -12,7 +12,7 @@
     "formulaire": {
       "service": "web3forms",
       "cle": "1ecb04bb-ce43-4e95-82c7-0718f6c25911",
-      "copie": "luxuryvillacostablanca@hotmail.com"
+      "copie": ""
     }
   },
   "conditions": {
