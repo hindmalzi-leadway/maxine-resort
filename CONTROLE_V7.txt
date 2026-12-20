@@ -1,0 +1,7 @@
+MAXINE RESORT — CONTRÔLE V7
+
+Corrections : logo horizontal centré, nouvelle accroche, harmonie des deux pages propriétés, panneaux de réservation égaux sur ordinateur.
+Le récapitulatif est déplacé selon la largeur réelle du viewport, sans duplication d’identifiants.
+Le contrôle technique et fonctionnel V6 reste valable pour le calcul des prix, les avis et les liens ; les tests statiques et simulations sont relancés.
+Les maquettes du logo ont été rendues depuis les sources SVG. Un navigateur complet demeure indisponible : la validation visuelle des pages sur les appareils réels reste à effectuer.
+Voir CONTROLE_V6.txt pour le référencement et les étapes avant publication.

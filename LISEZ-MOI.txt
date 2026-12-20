@@ -1,0 +1,118 @@
+MAXINE RESORT — V7
+==================
+Version de développement à valider avant publication.
+
+OUVRIR LE SITE
+Décompresser l'archive, puis ouvrir site-web/index.html.
+Pour une prévisualisation identique à un hébergement, servir le dossier
+site-web en HTTP local : python -m http.server 8000, puis ouvrir
+http://localhost:8000/. Le site fonctionne aussi en fichier local grâce
+aux réglages intégrés ; certains navigateurs bloquent la lecture de config.json
+en mode fichier.
+
+HEBERGEMENT
+Publier UNIQUEMENT le contenu de site-web. Ne jamais déposer l'outil
+propriétaires ni les fichiers d’identité visuelle sur l'hébergement public.
+Le domaine du dossier initial est https://www.maxineresort.com/ : le confirmer
+et adapter les métadonnées et le sitemap au besoin.
+
+V7 — CORRECTIONS VISUELLES
+- Logo horizontal : symbole et texte centrés, marges équilibrées.
+- Accueil : « Le plaisir de se retrouver. », typographie moins imposante.
+- Piles et Alicante : charte charbon et or commune.
+- Calendrier et formulaire de même largeur et hauteur sur ordinateur.
+  Récapitulatif sous le calendrier sur ordinateur ; après les options sur mobile.
+
+V6 — MISE À JOUR
+- Logo validé sur toutes les pages et favicon ; version horizontale sans
+  slogan. Traits légèrement renforcés sur les petits logos du site.
+- SEO : titres/descriptions distincts, partage social, logo de marque, sitemap,
+  canonicals, Organisation, WebSite, WebPage, ItemList, fil d’Ariane et
+  VacationRental avec Accommodation, capacités et identifiants stables.
+- GEO : les propriétés, leurs équipements et leur localisation sont décrits
+  dans le HTML accessible et les données structurées. OAI-SearchBot autorisé.
+- Polices locales en WOFF : environ 49 % de poids en moins qu’en TTF.
+- Avant publication : vérifier le domaine, la localisation et les données
+  propriétaires. Aucun classement ni rich result n’est garanti.
+
+V5 — BASE CONSERVÉE
+- Retour à la structure éditoriale V2 : accueil scindé en deux (texte / photo),
+  accès direct à chaque propriété, section réservation directe restaurée.
+- Charbon #141618 et doré #C8A868 sur l’accueil, la villa, l’en-tête et le pied
+  de page. La V7 applique la palette charbon et doré aux deux propriétés.
+- Correction du débordement constaté dans la section famille : colonnes
+  minmax(0,1fr), figure limitée à sa colonne, image en flux normal. Le menu,
+  les zones de dates, les cartes, la galerie et le calendrier ont des
+  dimensions explicites adaptées aux différents formats d’écran.
+- Les avis utilisent des rangées fixes pour étoiles, extrait, nom/source et
+  bouton de lecture. Le calendrier conserve six semaines par mois.
+- La marque rassemble plusieurs types de locations : Hacienda Maxine (villa)
+  et Appartement de Piles. La navigation « Nos propriétés » n'est pas limitée
+  à une destination ou à un type de logement.
+- Photos : 35 photographies originales des deux propriétés et 7 anciennes
+  photos régionales restent conservées en JPEG. Corrections uniquement
+  photographiques sur les biens : légère réduction du bruit pour les photos
+  nocturnes, luminosité et netteté mesurées, conversion WebP à haute qualité
+  et variantes 768 pixels pour les petits écrans. Aucune invention de mobilier,
+  de décoration ou d’architecture. La résolution d’origine reste la limite.
+- Accueil : nouvelle accroche « Vos vacances, à votre rythme. », couleur
+  uniforme ; vue principale de jour, trois photos par propriété, dont trois
+  vues de l’appartement, y compris terrasse, piscine et intérieur.
+- Environs : sept nouvelles photos réelles Wikimedia Commons avec licence
+  vérifiée (Alicante, Altea, Guadalest, Gandia, Oliva, Dénia et Pego-Oliva).
+  Six destinations illustrées sur chaque page logement. Les fichiers sources
+  téléchargés sont conservés dans img/region et les variantes WebP dans
+  img/optimized. Les crédits et liens de licence sont visibles sous les photos
+  et accessibles sur infos.html#credits-photos. Les photos régionales n’ont
+  subi que des conversions de format et redimensionnements.
+- Boutons : vocabulaire « Disponibilités » / « Voir les dates » dans l’en-tête
+  et la sous-navigation, avec padding spécifique pour ne pas couper le libellé.
+  Les liens photos de l'accueil restent indépendants de l'estimation.
+- Chaque avis occupe une carte de hauteur fixe, de même taille que les autres.
+  Navigation manuelle, sans défilement automatique ni retour brutal au début.
+  Le bouton « Lire l'avis » ouvre une fenêtre séparée avec le texte intégral,
+  le nom, les étoiles et la source. Fermeture par le bouton ou Échap.
+- Logo familial validé : arches à quatre traits, onze rayons et nom Maxine Resort.
+  Aucun slogan. Kit complet dans identite-visuelle (non destiné à être publié).
+  Les polices sont Bodoni Moda et Jost.
+- Bodoni Moda et Jost locales (licences OFL dans assets/fonts).
+- Estimation indicative et contrôle des dates/capacité, galerie, avis,
+  options, FAQ, informations pratiques conservés. Aucun admin public.
+
+AJOUTER UNE PROPRIETE DANS LE FUTUR
+La marque n'est pas liée à l'Espagne : les maisons projetées en Belgique et
+au Maroc seront ajoutées quand elles seront prêtes, sans annoncer leur
+disponibilité maintenant. Chaque nouvelle propriété aura son propre
+identifiant (ex. maison-belgique), type, localisation et page HTML.
+Le moteur d'estimation lit les identifiants des cartes data-maison de l'accueil
+et la capacité maximale configurée, et n'est plus limité aux deux noms fixes.
+Pour ajouter une propriété : créer son entrée dans config.json et dans les
+réglages intégrés de config.js, créer son HTML à partir d'une page existante,
+ajouter une carte de même structure (data-maison, data-from, data-verdict,
+data-cfg, liens vers identifiant.html), actualiser navigation, sitemap, avis.
+L'outil propriétaire local doit aussi être étendu pour proposer le nouveau
+bien dans ses onglets. Aucune destination nouvelle n'est publiée dans la V6.
+
+GERER LES TARIFS ET LES AVIS
+Ouvrir outil-proprietaires/admin.html sur votre ordinateur.
+Importer le config.json actuel à chaque prise en main afin de partir des
+réglages publiés. Modifier les tarifs, dates bloquées, options, contacts et avis.
+Cliquer sur Enregistrer, puis Publier > Télécharger config.json.
+Remplacer site-web/config.json (sur le serveur si déjà hébergé).
+Le brouillon local est séparé du site public. Cet outil n'est pas une
+administration en ligne et ne fournit pas d'authentification.
+
+AVANT PUBLICATION
+- Valider les vrais tarifs 2027, options, cautions et conditions. Les valeurs
+  sont reprises du dossier initial et non confirmées.
+- Renseigner téléphone/WhatsApp, adresses et informations de l'exploitant,
+  données contractuelles et confidentialité.
+- Confirmer les avis (sources et chiffres) et droits d'utilisation des photos.
+- Calendriers à tenir à jour manuellement : aucun flux Airbnb/Abritel connecté.
+- Les formulaires préparent un e-mail. Pas de paiement, pas de réservation
+  automatique, pas de serveur de messagerie relié.
+- Version française ; traductions EN/NL/ES à réaliser.
+- Logo familial vectorisé sur la base de l’image fournie ; aucune recherche
+  d’antériorité n’a été effectuée.
+- Voir CONTROLE_V7.txt et CONTROLE_V6.txt pour les vérifications, limites et étapes SEO/GEO.
+  Le rendu dans un navigateur complet reste à vérifier.

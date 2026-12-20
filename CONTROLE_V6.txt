@@ -1,0 +1,57 @@
+MAXINE RESORT — CONTRÔLE V6
+20 décembre 2026
+
+SITE ET IDENTITÉ
+- Quatre pages publiques : accueil, villa, appartement, informations.
+- Outil propriétaires séparé, non indexable, à ne pas héberger publiquement.
+- Logo choisi par la famille, sans slogan. Traits renforcés en petite taille.
+- Structure V5 conservée ; charbon/or pour les deux propriétés dans la V7.
+
+CONTRÔLES RÉUSSIS
+- Liens internes, ancres, identifiants HTML, titres H1, fichiers SVG,
+  syntaxe JavaScript des scripts publics et de l’outil propriétaires.
+- 135 références de sources d’images contrôlées (dont variantes srcset),
+  textes alternatifs présents, dimensions des variantes cohérentes.
+- Pas de référence ARIA statique vers un identifiant manquant.
+- Calculs inter-saisons, suppléments, durée, dates bloquées, jour de départ
+  sur date bloquée, changement d'heure, changement d’année, fallback hors ligne.
+- Simulations du moteur de recherche : capacité, dates, liens préremplis,
+  réinitialisation d’une recherche invalide.
+- Simulation de préparation d'e-mail sans envoi.
+- Avis courts et longs, navigation bornée, texte complet dans la fenêtre.
+- Trois URL indexables cohérentes avec canonicals et sitemap ; vérification
+  syntaxique JSON-LD, capacités et fichiers image des propriétés.
+
+SEO / GEO
+Les pages principales possèdent des titres, descriptions et métadonnées
+de partage distincts, un contenu descriptif et des informations consultables
+dans le HTML (type de logement, localisation, capacité, équipements).
+Données structurées : marque, site, pages, liste de propriétés, logements et
+fil d’Ariane. Le balisage est techniquement lisible, sans note agrégée non vérifiée.
+OAI-SearchBot est explicitement autorisé ; aucun classement ou citation garanti.
+La page d'informations reste noindex tant que mentions légales et contacts
+ne sont pas complétés. Le domaine actuel du code doit être confirmé.
+
+À FAIRE AVANT MISE EN LIGNE
+1. Confirmer le domaine et les coordonnées réelles des biens, notamment celles
+   de l’appartement (non ajoutées sans validation).
+2. Compléter les photos authentiques des salles d'eau, les contacts, les
+   mentions légales et la confidentialité ; vérifier les tarifs et les avis.
+3. Vérifier visuellement les 4 pages dans un navigateur réel, sur ordinateur,
+   tablette et mobile. Le navigateur de test n'était pas disponible dans ce
+   travail ; les contrôles CSS et simulations JS ne remplacent pas ce test.
+4. Mettre à jour config.json avec les véritables disponibilités et prix.
+   Le parcours prépare un e-mail ; l'envoi se fait dans la messagerie.
+   Pas de paiement ou de synchronisation Airbnb/Abritel automatiques.
+5. Après hébergement HTTPS, vérifier le domaine dans Search Console,
+   envoyer sitemap.xml, contrôler les pages dans l'inspection d'URL,
+   tester les données structurées et les Core Web Vitals.
+6. Les éventuels résultats enrichis VacationRental nécessitent de respecter
+   les critères Google et les conditions d'éligibilité spécifiques.
+7. Si la marque vise un public international : traductions réelles EN, NL, ES
+   avec pages distinctes et hreflang, pas de traductions fictives.
+
+Sources des recommandations de référencement :
+https://developers.google.com/search/docs/appearance/ai-features
+https://developers.google.com/search/docs/appearance/structured-data/vacation-rental
+https://platform.openai.com/docs/bots
