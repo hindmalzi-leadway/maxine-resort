@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Disallow: /gestion/
 
 User-agent: OAI-SearchBot
 Allow: /

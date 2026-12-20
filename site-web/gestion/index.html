@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Propriétaires · Maxine Resort</title>
 <meta name="robots" content="noindex,nofollow">
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 :root{--sable:#F7F3EC;--creme:#FFFDF8;--terre:#B9633A;--terre-2:#9A4F2C;--olive:#6B7445;--mer:#2A7F9E;--soleil:#D89A3C;--encre:#23272A;--gris:#5E6366;--ligne:rgba(35,39,42,.12);--rouge:#B33A3A}
@@ -70,13 +71,13 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
 
 <div id="app" hidden>
 <header><div class="wrap">
-  <span>Outil local · Ne pas publier</span>
+  <span>Réservé aux propriétaires</span>
   <img class="admin-brand" src="logo.svg" alt="Maxine Resort" width="160" height="42"> <h1 class="admin-title">Espace propriétaires</h1>
-  <span>Hors ligne</span>
+  <span><a href="../" style="color:inherit">Voir le site</a></span>
 </div></header>
 
 <main class="wrap">
-  <div class="bandeau"><b>Comment ça marche.</b> Vos modifications s'enregistrent d'abord dans ce navigateur (brouillon de cet outil local). Pour les publier pour tous les visiteurs, cliquez sur <b>Télécharger config.json</b> dans l'onglet Publier et remplacez le fichier <code>config.json</code> à la racine du site (ou envoyez-le à la personne qui gère l'hébergement).</div>
+  <div class="bandeau"><b>Comment ça marche.</b> Modifiez vos tarifs, conditions ou avis, puis cliquez sur <b>Publier sur le site</b> : le site est mis à jour en une à deux minutes. Vos modifications restent aussi en brouillon dans ce navigateur tant qu'elles ne sont pas publiées. La première fois, collez votre clé GitHub dans l'onglet Publier.</div>
 
   <div class="onglets" role="tablist">
     <button role="tab" aria-selected="true" data-tab="villa">Tarifs villa</button>
@@ -147,13 +148,26 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
 
   <section class="panneau" id="tab-publier">
     <div class="carte">
-      <h2>Publier les modifications</h2>
-      <p class="aide">1. Enregistrez (bouton en bas). 2. Téléchargez ou copiez le fichier ci-dessous. 3. Remplacez <code>config.json</code> sur l'hébergement du site. Le site le relit à chaque visite.</p>
+      <h2>Publier sur le site</h2>
+      <p class="aide">Un clic suffit : vos réglages sont enregistrés dans le site (fichier <code>config.json</code> du dépôt GitHub) et mis en ligne automatiquement en une à deux minutes.</p>
+      <div class="grille">
+        <label>Clé GitHub (enregistrée uniquement dans ce navigateur)<input type="password" id="gh-token" placeholder="github_pat_…" autocomplete="off"></label>
+      </div>
+      <p class="aide">Pour obtenir la clé : GitHub → Settings → Developer settings → Fine-grained tokens → dépôt <code>maxine-resort</code> seul, permission <b>Contents : Read and write</b>. Sans clé, utilisez le téléchargement ci-dessous.</p>
+      <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin:1rem 0">
+        <button class="btn btn-terre" id="publier">Publier sur le site</button>
+        <button class="btn btn-ghost" id="oublier-cle">Oublier la clé sur cet appareil</button>
+      </div>
+      <p class="aide" id="pub-etat"></p>
+    </div>
+    <div class="carte">
+      <h2>Sans la clé : fichier à la main</h2>
+      <p class="aide">Téléchargez ou copiez le fichier ci-dessous et remplacez <code>site-web/config.json</code> dans le dépôt GitHub.</p>
       <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:1rem">
-        <a class="btn btn-terre" id="dl" href="#" download="config.json">Télécharger config.json</a>
+        <a class="btn btn-ghost" id="dl" href="#" download="config.json">Télécharger config.json</a>
         <button class="btn btn-ghost" id="copier">Copier le contenu</button>
-        <button class="btn btn-ghost" id="recharger">Recharger le fichier de départ</button>
-        <button class="btn btn-danger" id="reset">Effacer mes modifications locales</button>
+        <button class="btn btn-ghost" id="recharger">Recharger la version en ligne</button>
+        <button class="btn btn-danger" id="reset">Effacer mon brouillon local</button>
       </div>
       <pre id="json"></pre>
     </div>
@@ -168,20 +182,69 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
 
 <div class="barre"><div class="wrap">
   <span class="etat" id="etat">Chargement…</span>
-  <div style="display:flex;gap:.6rem"><button class="btn btn-terre" id="save">Enregistrer</button></div>
+  <div style="display:flex;gap:.6rem"><button class="btn btn-ghost" id="save">Enregistrer le brouillon</button><button class="btn btn-terre" id="publier2">Publier sur le site</button></div>
 </div></div>
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
+<script src="../config.js"></script>
 <script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 let CFG;
 const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2600); }
 
-/* Outil local, sans authentification simulée. */
-HM.charger().then(cfg => { CFG = cfg; $("#app").hidden = false; remplir(); });
+/* Chargement : réglages en ligne (../config.json) puis brouillon local éventuel. */
+const DEPOT = { owner: "hindmalzi-leadway", repo: "maxine-resort", branche: "main", fichier: "site-web/config.json" };
+const CLE_TOKEN = "mr_gh_token";
+const INTERDIT = new Set(["__proto__", "constructor", "prototype", "admin"]);
+function fusion(base, sur) {
+  if (Array.isArray(sur)) return JSON.parse(JSON.stringify(sur));
+  if (!sur || typeof sur !== "object") return sur === undefined ? base : sur;
+  const out = Object.assign({}, base || {});
+  for (const k of Object.keys(sur)) { if (INTERDIT.has(k)) continue; out[k] = (base && typeof base[k] === "object" && !Array.isArray(base[k])) ? fusion(base[k], sur[k]) : fusion(undefined, sur[k]); }
+  return out;
+}
+async function chargerAdmin() {
+  let cfg = HM.clone(HM.DEFAUTS);
+  try { const r = await fetch("../config.json", { cache: "no-store" }); if (r.ok) cfg = fusion(cfg, await r.json()); } catch (e) {}
+  try { const loc = localStorage.getItem(HM.CLE); if (loc) cfg = fusion(cfg, JSON.parse(loc)); } catch (e) {}
+  return cfg;
+}
+chargerAdmin().then(cfg => { CFG = cfg; $("#app").hidden = false; remplir(); try { $("#gh-token").value = localStorage.getItem(CLE_TOKEN) || ""; } catch (e) {} });
+
+/* ----- publication directe dans le dépôt GitHub ----- */
+const b64utf8 = txt => { const bytes = new TextEncoder().encode(txt); let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+async function publier() {
+  const token = $("#gh-token").value.trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) { toast("Collez d'abord votre clé GitHub dans l'onglet Publier."); $$(".onglets button").find(b => b.dataset.tab === "publier").click(); $("#gh-token").focus(); return; }
+  try { localStorage.setItem(CLE_TOKEN, token); } catch (e) {}
+  lire(); delete CFG.admin;
+  const contenu = JSON.stringify(CFG, null, 2) + "\n";
+  const url = `https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}/contents/${DEPOT.fichier}`;
+  const entetes = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" };
+  const etat = $("#pub-etat"); etat.textContent = "Publication en cours…";
+  $$("#publier, #publier2").forEach(b => b.disabled = true);
+  try {
+    const g = await fetch(`${url}?ref=${DEPOT.branche}`, { headers: entetes });
+    if (g.status === 401 || g.status === 403) throw new Error("Clé refusée par GitHub. Vérifiez qu'elle donne l'accès « Contents : Read and write » au dépôt maxine-resort.");
+    if (!g.ok) throw new Error("Lecture du fichier impossible (" + g.status + ").");
+    const sha = (await g.json()).sha;
+    const p = await fetch(url, { method: "PUT", headers: entetes, body: JSON.stringify({ message: "Mise à jour des tarifs et réglages depuis l'outil propriétaires", content: b64utf8(contenu), sha, branch: DEPOT.branche }) });
+    if (!p.ok) { const j = await p.json().catch(() => ({})); throw new Error(j.message || ("Envoi refusé (" + p.status + ")")); }
+    HM.effacerLocal();
+    $("#etat").textContent = "Publié. Le site se met à jour en une à deux minutes.";
+    etat.textContent = "Publié à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ". Le site est mis à jour en une à deux minutes (rechargez la page du site).";
+    toast("Publié ! En ligne dans une à deux minutes.");
+    majJson();
+  } catch (err) {
+    etat.textContent = "Échec : " + (err.message || err) + " Vous pouvez aussi télécharger le fichier ci-dessous.";
+    toast("La publication a échoué.");
+  } finally { $$("#publier, #publier2").forEach(b => b.disabled = false); }
+}
+$("#publier").addEventListener("click", publier);
+$("#publier2").addEventListener("click", publier);
+$("#oublier-cle").addEventListener("click", () => { try { localStorage.removeItem(CLE_TOKEN); } catch (e) {} $("#gh-token").value = ""; toast("Clé oubliée sur cet appareil."); });
 
 /* ----- onglets ----- */
 $$(".onglets button").forEach(b => b.addEventListener("click", () => {
@@ -198,7 +261,7 @@ function remplir(){
   const sp = k.supplements || {}; $("#k-tard-h").value=(sp.arriveeTardive||{}).apres||"22h"; $("#k-tard-prix").value=(sp.arriveeTardive||{}).prix??0; $("#k-matin-h").value=(sp.departMatinal||{}).avant||"6h"; $("#k-matin-prix").value=(sp.departMatinal||{}).prix??0;
   for (const id of ["villa","appartement"]) rendreBien(id);
   rendreAvis();
-  $("#etat").textContent = localStorage.getItem(HM.CLE) ? "Des modifications locales non publiées existent sur cet appareil." : "Réglages de départ.";
+  $("#etat").textContent = localStorage.getItem(HM.CLE) ? "Brouillon non publié sur cet appareil." : "Réglages actuellement en ligne.";
 }
 function lire(){
   Object.assign(CFG.contact, { email:$("#c-email").value.trim(), telephone:$("#c-tel").value.trim(), whatsapp:$("#c-wa").value.trim(), facebook:$("#c-fb").value.trim(), delaiReponse:$("#c-delai").value.trim(), formulaire:{ service:"web3forms", cle:$("#c-cle").value.trim() } });
@@ -313,11 +376,11 @@ function calendrier(id){
 
 /* ----- enregistrer / publier ----- */
 function majJson(){ lire(); delete CFG.admin; const txt = JSON.stringify(CFG, null, 2); $("#json").textContent = txt; try { $("#dl").href = URL.createObjectURL(new Blob([txt], {type:"application/json"})); } catch(e){} }
-$("#save").addEventListener("click", () => { lire(); if (HM.enregistrerLocal(CFG)) { toast("Enregistré sur cet appareil. Pensez à publier config.json."); $("#etat").textContent = "Des modifications locales non publiées existent sur cet appareil."; majJson(); } else toast("Impossible d'enregistrer dans ce navigateur."); });
-$("#copier").addEventListener("click", async () => { majJson(); try { await navigator.clipboard.writeText($("#json").textContent); toast("Copié. Collez-le dans config.json sur le serveur."); } catch(e){ toast("Sélectionnez le texte et copiez-le (Ctrl/Cmd + C)."); } });
+$("#save").addEventListener("click", () => { lire(); if (HM.enregistrerLocal(CFG)) { toast("Brouillon enregistré sur cet appareil. Cliquez sur Publier pour le mettre en ligne."); $("#etat").textContent = "Brouillon non publié sur cet appareil."; majJson(); } else toast("Impossible d'enregistrer dans ce navigateur."); });
+$("#copier").addEventListener("click", async () => { majJson(); try { await navigator.clipboard.writeText($("#json").textContent); toast("Copié. Collez-le dans site-web/config.json du dépôt."); } catch(e){ toast("Sélectionnez le texte et copiez-le (Ctrl/Cmd + C)."); } });
 $("#dl").addEventListener("click", () => { majJson(); toast("Si le téléchargement ne démarre pas, utilisez « Copier le contenu »."); });
-$("#recharger").addEventListener("click", async () => { HM.effacerLocal(); CFG = await HM.charger(); remplir(); majJson(); toast("Réglages de départ rechargés."); });
-$("#reset").addEventListener("click", async () => { HM.effacerLocal(); CFG = await HM.charger(); remplir(); majJson(); toast("Modifications locales effacées."); });
+$("#recharger").addEventListener("click", async () => { HM.effacerLocal(); CFG = await chargerAdmin(); remplir(); majJson(); toast("Version en ligne rechargée."); });
+$("#reset").addEventListener("click", async () => { HM.effacerLocal(); CFG = await chargerAdmin(); remplir(); majJson(); toast("Brouillon local effacé."); });
 $("#importer").addEventListener("click", () => { try { const o = JSON.parse($("#import").value); CFG = JSON.parse(JSON.stringify(HM.DEFAUTS)); (function f(b,s){ for(const k in s){ if(["__proto__","constructor","prototype","admin"].includes(k)) continue; if(s[k]&&typeof s[k]==="object"&&!Array.isArray(s[k])) b[k]=f(b[k]||{},s[k]); else b[k]=s[k]; } return b; })(CFG, o); remplir(); toast("Importé. Cliquez sur Enregistrer pour le garder."); } catch(e){ toast("Ce texte n'est pas un JSON valide."); } });
 </script>
 </body>
