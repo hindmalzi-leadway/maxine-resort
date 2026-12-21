@@ -31,7 +31,7 @@ function pdfStr(s) {
 const hexRgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' '); };
 
 function PdfDoc() {
-  this.W = 595.28; this.H = 841.89; this.pages = []; this.page = null;
+  this.W = 595.28; this.H = 841.89; this.pages = []; this.page = null; this.images = {};
 }
 PdfDoc.prototype.addPage = function () { this.page = []; this.pages.push(this.page); return this.page; };
 PdfDoc.prototype.text = function (x, y, s, f, size, color, spacing) {
@@ -47,21 +47,21 @@ PdfDoc.prototype.rect = function (x, y, w, h, fill, stroke, lw) {
   s += `${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fill && stroke ? 'B' : fill ? 'f' : 'S'} Q`;
   this.page.push(s);
 };
-PdfDoc.prototype.image = function (x, y, w, h) { this.page.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q`); };
+PdfDoc.prototype.addImage = function (nom, b64, dim) { this.images[nom] = { data: Buffer.from(b64, 'base64'), w: dim[0], h: dim[1] }; };
+PdfDoc.prototype.image = function (x, y, w, h, nom) { this.page.push(`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /${nom || 'Im1'} Do Q`); };
 PdfDoc.prototype.build = function (titre) {
   const objs = [];
   const add = s => { objs.push(s); return objs.length; };
   const catalog = add(null), pagesId = add(null);
   const fontIds = {};
   for (const k of Object.keys(PDF_FONTS)) fontIds[k] = add(`<< /Type /Font /Subtype /Type1 /BaseFont /${PDF_FONTS[k][1]} /Encoding /WinAnsiEncoding >>`);
-  const img = Buffer.from(LOGO_JPG, 'base64');
-  const imgId = add({ dict: `<< /Type /XObject /Subtype /Image /Width ${LOGO_DIM[0]} /Height ${LOGO_DIM[1]} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>`, data: img });
+  const xo = Object.keys(this.images).map(k => { const im = this.images[k]; return `/${k} ${add({ dict: `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>`, data: im.data })} 0 R`; }).join(' ');
   const fontRes = Object.keys(PDF_FONTS).map(k => `/${PDF_FONTS[k][0]} ${fontIds[k]} 0 R`).join(' ');
   const kids = [];
   for (const pg of this.pages) {
     const content = Buffer.from(pg.join('\n'), 'latin1');
     const cId = add({ dict: `<< /Length ${content.length} >>`, data: content });
-    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << ${fontRes} >> /XObject << /Im1 ${imgId} 0 R >> >> /Contents ${cId} 0 R >>`));
+    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << ${fontRes} >> /XObject << ${xo} >> >> /Contents ${cId} 0 R >>`));
   }
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
@@ -171,6 +171,9 @@ function contratPDF(c) {
   };
 
   /* ---- Page 1 : en-tête ---- */
+  doc.addImage('Im1', LOGO_JPG, LOGO_DIM);
+  let sig = false;
+  if (c.signature && c.signatureDim) { try { doc.addImage('Im2', c.signature, c.signatureDim); sig = true; } catch (e) { sig = false; } }
   page(true);
   const lw = 82, lh = lw * LOGO_DIM[1] / LOGO_DIM[0];
   doc.image(M + (L - lw) / 2, y - lh, lw, lh);
@@ -282,7 +285,8 @@ function contratPDF(c) {
     doc.text(x + 14, y - 18, t, 'HB', 7, C_OR, 1.4);
     doc.text(x + 14, y - 34, nom, 'R', 10.4, C_ENCRE);
     if (note) doc.text(x + 14, y - 48, note, 'I', 8.6, C_GRIS);
-    doc.text(x + 14, y - sh + 12, 'Signature', 'H', 7.2, C_GRIS);
+    if (sig && t === 'LE BAILLEUR') { const [iw, ih] = c.signatureDim; let h = 40, w = h * iw / ih; if (w > sw - 40) { w = sw - 40; h = w * ih / iw; } doc.image(x + 14, y - sh + 22, w, h, 'Im2'); }
+    doc.text(x + 14, y - sh + 12, sig && t === 'LE BAILLEUR' ? `Signé le ${fLong(c.date)}` : 'Signature', 'H', 7.2, C_GRIS);
   });
   y -= sh + 18;
   para(`Merci de nous renvoyer ce contrat signé (photo ou scan) en répondant au mail de ${c.nomHote || 'Maxine'}, ou de le signer à votre arrivée.`, { size: 9, f: 'I', color: C_GRIS, justifie: false });

@@ -111,6 +111,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
     titulaire: pm.titulaire || '', iban: pm.iban || '', bic: pm.bic || '', communication,
     lieu: condCfg.contratLieu || 'Bruxelles', nomHote: 'Maxine',
     articles: b.contrat || '[séjour]\n[prix]',
+    signature: pm.signature || '', signatureDim: pm.signatureDim || null,
     champs: { capacite: b.max || '', caution, bien: row.bienNom }
   };
 }
@@ -164,11 +165,18 @@ if (action === 'accepter') {
     paiement = bloc(`<p style="${P};margin:0">Le prix de ce séjour est fixé sur demande : ${esc(R.nomHote)} vous précise le montant et l'acompte dans un mail séparé.</p>`, 'Tarif');
   }
   contrat = donneesContrat(row, d, pm, cfg, communication);
-  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: `Bonne nouvelle : ${row.bienNom} est disponible ${quand}`, html: env({ hero, titre: `Bonne nouvelle, ${esc(prenom)} : c'est disponible`, sujet: 'Bonne nouvelle', apercu: `${row.bienNom} vous attend ${quand}. Voici le récapitulatif et l'acompte à verser.`, corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est disponible ${esc(quand)} pour ${esc(row.personnes)} voyageur${row.personnes > 1 ? 's' : ''}, et nous serons heureux de vous y accueillir. Voici le récapitulatif de votre séjour :`)
-    + bloc(recapSejour(d, row), 'Votre séjour') + paiement
-    + p(`<b>Pour confirmer votre réservation</b>, il suffit de verser l'acompte. Dès que nous le recevons, vous recevez un mail de confirmation et les dates sont bloquées pour vous. Tant que l'acompte n'est pas versé, les dates restent ouvertes à d'autres voyageurs.`)
-    + modalitesSolde(d, pm, total, acompte) + p(`Vous trouverez votre <b>contrat de location</b> en pièce jointe. Merci de nous le renvoyer signé (une photo ou un scan suffit) en répondant à ce mail, ou de le signer à votre arrivée.`) + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
+  const signeur = pm.bailleur ? esc(pm.bailleur) : '';
+  const preSigne = !!(pm.signature && pm.bailleur);
+  const etape = (n, html) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px"><tr><td width="38" style="vertical-align:top"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:#141618;color:#C8A868;text-align:center;font-family:${SERIF};font-size:15px">${n}</div></td><td style="vertical-align:top;font-family:${SERIF};font-size:16px;line-height:1.6;color:#2a2c2e">${html}</td></tr></table>`;
+  const etapes = bloc(
+    (acompte > 0 ? etape(1, `<b>Versez l'acompte de</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(acompte)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${esc(cond.acomptePct || 30)} % du séjour, par virement ou Wero : les coordonnées sont juste en dessous, et aussi dans le contrat.</span>`) : '')
+    + etape(acompte > 0 ? 2 : 1, `<b>Signez le contrat de location joint à ce mail</b> <span style="font-family:${SANS};font-size:13px;color:#7a7368">(pièce jointe PDF « Contrat de location ${esc(row.ref)} »)</span>.<br>Il est déjà rempli avec toutes les informations de votre séjour${preSigne ? ` et <b>déjà signé par ${signeur}</b>` : ''}. Il vous suffit d'indiquer votre numéro de passeport et votre adresse, de le signer avec la mention « Lu et approuvé », puis de nous le renvoyer en répondant à ce mail (une photo ou un scan suffit).`)
+    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Dès réception de l'acompte, vous recevez la confirmation et les dates sont bloquées pour vous. D'ici là, elles restent ouvertes à d'autres voyageurs.</p>`,
+    'Pour confirmer votre réservation');
+  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: `Bonne nouvelle : ${row.bienNom} est disponible ${quand}`, html: env({ hero, titre: `Bonne nouvelle, ${esc(prenom)} : c'est disponible`, sujet: 'Bonne nouvelle', apercu: `${row.bienNom} vous attend ${quand}. Acompte de ${eur(acompte)} à verser et contrat de location en pièce jointe.`, corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est disponible ${esc(quand)} pour ${esc(row.personnes)} voyageur${row.personnes > 1 ? 's' : ''}, et nous serons heureux de vous y accueillir. Il reste deux petites étapes :`)
+    + etapes + paiement + bloc(recapSejour(d, row), 'Votre séjour')
+    + modalitesSolde(d, pm, total, acompte) + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
   mails.push({ joindreContrat: true, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Validation envoyée à ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Validation envoyée à ${esc(nom)}`, sujet: 'Validation envoyée', pied: 'Mail automatique du site. ', corps:
     p(`Vous avez accepté la demande de <b>${esc(nom)}</b>. Le mail de validation vient de partir${acompte > 0 ? `, avec un acompte de <b>${eur(acompte)}</b> à verser` : ''}, et le contrat de location pré-rempli en pièce jointe (copie jointe ici).`)
     + bloc(recapSejour(d, row), 'Le séjour')
