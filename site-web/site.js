@@ -210,7 +210,7 @@
       const a = inI.value, d = outI.value, p = +pers.value || 0;
       if (!validDate(a) || !validDate(d) || d <= a || a < aujISO || !Number.isInteger(p) || p < 1 || p > maximum || !propertyIds.length || !HM.estimer(CFG.biens[propertyIds[0]],a,d,p)) {
         $$("[data-verdict]").forEach(el => {el.classList.remove("show");el.textContent="";});
-        for (const id of propertyIds) { const carte = $(`[data-maison="${id}"]`); if (carte) $$("[data-lien]",carte).forEach(l => { l.href = id + ".html"; }); }
+        for (const id of propertyIds) { const carte = $(`[data-maison="${id}"]`); if (carte) $$("[data-lien]",carte).forEach(l => { l.href = id; }); }
         aide.textContent = "Calendrier indicatif. Toute disponibilité est confirmée par nos soins.";
         if (afficher) toast("Choisissez des dates futures, un départ après l’arrivée et un nombre de voyageurs valide.");
         return;
@@ -219,7 +219,7 @@
       for (const id of propertyIds) {
         const b = CFG.biens[id], box = $(`[data-verdict="${id}"]`), carte = $(`[data-maison="${id}"]`);
         const e = HM.estimer(b, a, d, p);
-        const url = `${id}.html?in=${a}&out=${d}&p=${p}#demande`;
+        const url = `${id}?in=${a}&out=${d}&p=${p}#demande`;
         $$("[data-lien]", carte).forEach(l => { l.href = url; });
         box.classList.add("show"); box.classList.remove("non");
         if (p > b.max) { box.classList.add("non"); box.innerHTML = `<div><b>Trop petit pour ${p}</b><span>${b.max} personnes maximum.</span></div>`; continue; }
