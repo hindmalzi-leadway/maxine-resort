@@ -131,6 +131,14 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>Moyens acceptés sur place pour le solde et la caution<input type="text" id="p-surplace" placeholder="Virement ou espèces à l'arrivée"></label>
       </div>
       <p class="aide">Dans le modèle de communication, {nom} = nom de famille du client, {arrivee} et {depart} = dates du séjour, {bien} = nom de la maison.</p>
+      <h3 style="margin-top:1.4rem">Le bailleur, pour le contrat de location</h3>
+      <p class="aide">Imprimé dans le cadre « Le Bailleur » du contrat joint au mail de validation. Rangé avec les coordonnées bancaires, dans la variable privée : rien de tout ça n'apparaît sur le site public.</p>
+      <div class="grille">
+        <label>Nom du bailleur<input type="text" id="p-bailleur" placeholder="Prénom Nom"></label>
+        <label>Numéro de passeport<input type="text" id="p-passeport" autocomplete="off"></label>
+        <label>Adresse de la villa<input type="text" id="p-adr-villa" placeholder="Rue, code postal, ville (Espagne)"></label>
+        <label>Adresse de l'appartement<input type="text" id="p-adr-appartement" placeholder="Rue, code postal, ville (Espagne)"></label>
+      </div>
     </div>
   </section>
 
@@ -146,6 +154,7 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>Heures d'arrivée<input type="text" id="k-arrivee" placeholder="16h – 22h"></label>
         <label>Départ<input type="text" id="k-depart" placeholder="avant 10h"></label>
         <label>Animaux<input type="text" id="k-animaux" placeholder="Sur demande"></label>
+        <label>Lieu de signature du contrat (« Fait à … »)<input type="text" id="k-lieu" placeholder="Bruxelles"></label>
       </div>
       <h3 style="margin-top:1.4rem">Suppléments horaires (villa et appartement)</h3>
       <p class="aide">Proposés en option dans le formulaire de demande et ajoutés à l'estimation. Mettez 0 pour ne pas proposer l'option.</p>
@@ -278,8 +287,8 @@ $("#sortir").addEventListener("click", e => { e.preventDefault(); oublierCle(); 
 const VAR_PAIEMENT = "PAIEMENT";
 const urlVar = n => `https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}/actions/variables${n ? "/" + n : ""}`;
 const entetesGH = t => ({ Authorization: "Bearer " + t, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" });
-function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim() }; }
-function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||""; }
+function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim(), bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() } }; }
+function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||""; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; }
 async function chargerPaiement() {
   const t = cleMemorisee(), etat = $("#p-etat"); afficherPaiement({});
   if (!cleValide(t)) { etat.textContent = "Entrez votre clé pour voir ces coordonnées."; return; }
@@ -346,7 +355,7 @@ $$(".onglets button").forEach(b => b.addEventListener("click", () => {
 function remplir(){
   const c = CFG.contact, k = CFG.conditions;
   $("#c-email").value=c.email||""; $("#c-tel").value=c.telephone||""; $("#c-wa").value=c.whatsapp||""; $("#c-fb").value=c.facebook||""; $("#c-delai").value=c.delaiReponse||""; $("#c-cle").value=(c.formulaire||{}).cle||""; $("#c-n8n").value=(c.formulaire||{}).url||""; $("#c-copie").value=(c.formulaire||{}).copie||""; chargerPaiement();
-  $("#k-acompte").value=k.acomptePct; $("#k-solde").value=k.soldeJours; $("#k-annul").value=k.annulationJours; $("#k-tva").value=k.tvaPct??10; $("#k-arrivee").value=k.arrivee; $("#k-depart").value=k.depart; $("#k-animaux").value=k.animaux||""; $("#k-texte").value=k.texteLibre||"";
+  $("#k-acompte").value=k.acomptePct; $("#k-solde").value=k.soldeJours; $("#k-annul").value=k.annulationJours; $("#k-tva").value=k.tvaPct??10; $("#k-arrivee").value=k.arrivee; $("#k-depart").value=k.depart; $("#k-animaux").value=k.animaux||""; $("#k-texte").value=k.texteLibre||""; $("#k-lieu").value=k.contratLieu||"";
   const sp = k.supplements || {}; $("#k-tard-h").value=(sp.arriveeTardive||{}).apres||"22h"; $("#k-tard-prix").value=(sp.arriveeTardive||{}).prix??0; $("#k-matin-h").value=(sp.departMatinal||{}).avant||"6h"; $("#k-matin-prix").value=(sp.departMatinal||{}).prix??0;
   for (const id of ["villa","appartement"]) rendreBien(id);
   rendreAvis();
@@ -355,7 +364,7 @@ function remplir(){
 function lire(){
   Object.assign(CFG.contact, { email:$("#c-email").value.trim(), telephone:$("#c-tel").value.trim(), whatsapp:$("#c-wa").value.trim(), facebook:$("#c-fb").value.trim(), delaiReponse:$("#c-delai").value.trim(), formulaire:{ service:$("#c-n8n").value.trim() ? "n8n" : "web3forms", url:$("#c-n8n").value.trim(), cle:$("#c-cle").value.trim(), copie:$("#c-copie").value.trim() } });
   delete CFG.paiement; // jamais dans le fichier public
-  Object.assign(CFG.conditions, { acomptePct:+$("#k-acompte").value, soldeJours:+$("#k-solde").value, annulationJours:+$("#k-annul").value, tvaPct:+$("#k-tva").value||0, arrivee:$("#k-arrivee").value.trim(), depart:$("#k-depart").value.trim(), animaux:$("#k-animaux").value.trim(), texteLibre:$("#k-texte").value.trim(),
+  Object.assign(CFG.conditions, { acomptePct:+$("#k-acompte").value, soldeJours:+$("#k-solde").value, annulationJours:+$("#k-annul").value, tvaPct:+$("#k-tva").value||0, arrivee:$("#k-arrivee").value.trim(), depart:$("#k-depart").value.trim(), animaux:$("#k-animaux").value.trim(), texteLibre:$("#k-texte").value.trim(), contratLieu:$("#k-lieu").value.trim()||"Bruxelles",
     supplements: { arriveeTardive: { apres: $("#k-tard-h").value.trim() || "22h", prix: +$("#k-tard-prix").value || 0, nom: "Arrivée après " + ($("#k-tard-h").value.trim() || "22h") },
                    departMatinal: { avant: $("#k-matin-h").value.trim() || "6h", prix: +$("#k-matin-prix").value || 0, nom: "Départ avant " + ($("#k-matin-h").value.trim() || "6h") } } });
   CFG.avis = CFG.avis || {};
@@ -363,7 +372,7 @@ function lire(){
   CFG.avis.resume = $$(".t-resume tbody tr").map(tr => ({ bien: tr.querySelector(".r-bien").value, valeur: tr.querySelector(".r-valeur").value.trim(), legende: tr.querySelector(".r-legende").value.trim() })).filter(r => r.valeur);
   for (const id of ["villa","appartement"]) {
     const sec = $(`#tab-${id}`), b = CFG.biens[id];
-    b.nom = sec.querySelector(".f-nom").value.trim(); b.max = +sec.querySelector(".f-max").value; b.minNuits = +sec.querySelector(".f-min").value; b.prixBase = +sec.querySelector(".f-base").value; b.caution = +sec.querySelector(".f-caution").value; b.fraisMenage = +sec.querySelector(".f-menage").value || 0; b.persInclus = +sec.querySelector(".f-pers").value || b.max; b.supplementPers = +sec.querySelector(".f-supp").value || 0; b.noteTarifs = sec.querySelector(".f-note-tarifs").value.trim(); b.reglement = sec.querySelector(".f-reglement").value.trim();
+    b.nom = sec.querySelector(".f-nom").value.trim(); b.max = +sec.querySelector(".f-max").value; b.minNuits = +sec.querySelector(".f-min").value; b.prixBase = +sec.querySelector(".f-base").value; b.caution = +sec.querySelector(".f-caution").value; b.fraisMenage = +sec.querySelector(".f-menage").value || 0; b.persInclus = +sec.querySelector(".f-pers").value || b.max; b.supplementPers = +sec.querySelector(".f-supp").value || 0; b.noteTarifs = sec.querySelector(".f-note-tarifs").value.trim(); b.reglement = sec.querySelector(".f-reglement").value.trim(); b.contrat = sec.querySelector(".f-contrat").value.trim();
     b.options = [...sec.querySelectorAll(".t-options tbody tr")].map(tr => ({ id: (tr.querySelector(".o-nom").value.trim().toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "option"), nom: tr.querySelector(".o-nom").value.trim(), prix: +tr.querySelector(".o-prix").value, unite: tr.querySelector(".o-unite").value, aide: tr.querySelector(".o-aide").value.trim() })).filter(o => o.nom && o.prix > 0);
     b.periodes = [...sec.querySelectorAll(".t-periodes tbody tr")].map(tr => ({ nom: tr.querySelector(".p-nom").value.trim(), debut: tr.querySelector(".p-debut").value, fin: tr.querySelector(".p-fin").value, prix: +tr.querySelector(".p-prix").value, minNuits: +tr.querySelector(".p-min").value || b.minNuits })).filter(p => p.debut && p.fin && p.prix);
     b.bloque = [...sec.querySelectorAll(".t-bloque tbody tr")].map(tr => ({ debut: tr.querySelector(".b-debut").value, fin: tr.querySelector(".b-fin").value, note: tr.querySelector(".b-note").value.trim() })).filter(p => p.debut && p.fin);
@@ -413,6 +422,17 @@ function rendreBien(id){
     <h3>Règlement intérieur</h3>
     <p class="aide">Une règle par ligne. Affiché dans l'onglet « Règlement » de la page du logement.</p>
     <textarea class="f-reglement" rows="8" style="width:100%">${esc(b.reglement||"")}</textarea>
+  </div>
+  <div class="carte">
+    <h3>Contrat de location</h3>
+    <p class="aide">Joint automatiquement en PDF au mail de validation, avec le logo, les deux parties, les dates, le détail des prix et les coordonnées bancaires déjà remplis. Ici, vous modifiez le texte des articles :</p>
+    <ul class="aide" style="margin:.2rem 0 .8rem 1.1rem;line-height:1.6">
+      <li><b># Titre</b> en début de ligne commence un nouvel article (la numérotation est automatique).</li>
+      <li><b>- Mot clé : texte</b> fait une puce, avec le mot clé en gras.</li>
+      <li><b>[séjour]</b> et <b>[prix]</b> placent les articles « Durée du séjour » et « Conditions financières », calculés pour chaque réservation.</li>
+      <li><b>{capacite}</b> et <b>{caution}</b> reprennent la capacité et la caution réglées plus haut.</li>
+    </ul>
+    <textarea class="f-contrat" rows="18" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.86rem">${esc(b.contrat||"")}</textarea>
   </div>
   <div class="carte">
     <h3>Options payantes</h3>
