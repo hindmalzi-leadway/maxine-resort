@@ -157,12 +157,12 @@
       for (let d = 1; d <= nb; d++) {
         const s = iso(new Date(m.getFullYear(), m.getMonth(), d));
         const blo = HM.bloquePour(b, s), passe = s < aujISO, prix = HM.prixPour(b, s);
-        let cl = "j"; if (passe) cl += " passe"; if (blo) cl += " bloque";
+        let cl = "j"; if (passe) cl += " passe"; if (blo) cl += blo.option ? " bloque option" : " bloque";
         if (s === selIn || s === selOut) cl += " sel"; else if (selIn && selOut && s > selIn && s < selOut) cl += " entre";
         const checkoutPossible = Boolean(selIn && !selOut && s > selIn);
         const disabled = passe || (blo && !checkoutPossible);
-        const aria = fmtLong(s) + " · " + (blo ? (checkoutPossible ? "Nuit indisponible ; départ éventuellement possible" : "Nuit indisponible") : eur(prix) + " la nuit, disponibilité à confirmer");
-        html += `<button type="button" class="${cl}" data-d="${s}" aria-label="${esc(aria)}" aria-pressed="${s === selIn || s === selOut}" ${disabled ? "disabled" : ""}>${d}<small>${blo ? "·" : prix}</small></button>`;
+        const aria = fmtLong(s) + " · " + (blo ? (checkoutPossible ? "Nuit indisponible ; départ éventuellement possible" : blo.option ? "Option en cours d'un autre voyageur" : "Nuit indisponible") : eur(prix) + " la nuit, disponibilité à confirmer");
+        html += `<button type="button" class="${cl}" data-d="${s}" aria-label="${esc(aria)}" aria-pressed="${s === selIn || s === selOut}" ${disabled ? "disabled" : ""}>${d}<small>${blo ? (blo.option ? "option" : "·") : prix}</small></button>`;
       }
       for (let i = dec + nb; i < 42; i++) html += '<span class="j vide" aria-hidden="true"></span>';
       const div = document.createElement("div"); div.className = "mois"; div.innerHTML = html + "</div>"; wrap.appendChild(div);
@@ -222,7 +222,7 @@
         $$("[data-lien]", carte).forEach(l => { l.href = url; });
         box.classList.add("show"); box.classList.remove("non");
         if (p > b.max) { box.classList.add("non"); box.innerHTML = `<div><b>Trop petit pour ${p}</b><span>${b.max} personnes maximum.</span></div>`; continue; }
-        if (e.bloquees) { box.classList.add("non"); box.innerHTML = `<div><b>Déjà réservé sur ces dates</b><span>Essayez d'autres dates, ou écrivez-nous.</span></div>`; continue; }
+        if (e.bloquees) { box.classList.add("non"); box.innerHTML = e.enOption === e.bloquees ? `<div><b>Option en cours sur ces dates</b><span>Un autre voyageur a posé une option. Écrivez-nous pour être prévenu si elle se libère.</span></div>` : `<div><b>Déjà réservé sur ces dates</b><span>Essayez d'autres dates, ou écrivez-nous.</span></div>`; continue; }
         libres++;
         const minTxt = e.nuits < e.minNuits ? ` Normalement ${e.minNuits} nuits minimum sur cette période, demandez-nous quand même.` : "";
         box.innerHTML = `<div><b>${eur(e.total)} estimés</b><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""}, ${p} personne${p > 1 ? "s" : ""} · ${eur(e.moyenne)} la nuit · caution ${eur(b.caution)} en plus.${minTxt}</span></div><a class="btn btn-accent btn-sm" href="${url}">Choisir ces dates</a>`;
@@ -264,7 +264,7 @@
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
     $("#estim-sous").textContent = `${e.tvaPct > 0 ? "TVA incluse · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
-    if (e.bloquees) warn.textContent = "Ces dates comprennent des nuits indisponibles.";
+    if (e.bloquees) warn.textContent = e.enOption === e.bloquees ? "Un autre voyageur a posé une option sur ces dates. Écrivez-nous pour être prévenu si elle se libère." : "Ces dates comprennent des nuits indisponibles.";
     else if (pers <= b.max && e.nuits < e.minNuits) warn.textContent = `Sur ces dates, nous louons à partir de ${e.minNuits} nuits. Écrivez-nous quand même, on regarde ce qui est possible.`;
   }
   ["#f-ad", "#f-enf"].forEach(s => { const el = $(s); if (el) el.addEventListener("input", estimer); });

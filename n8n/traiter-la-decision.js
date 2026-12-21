@@ -258,6 +258,7 @@ if (action === 'accepter') {
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé (acompte reçu).`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez directement au client.`);
   nouveauStatut = 'a_verifier';
+  { const f = new Date(row.depart + 'T12:00:00Z'); f.setUTCDate(f.getUTCDate() - 1); bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: f.toISOString().slice(0, 10), note: `Option ${row.ref}`, ref: row.ref, option: true } : null; }
   contrat = donneesContrat(row, d, pm, cfg, communication);
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Bonne nouvelle : ${row.bienNom} est disponible ${quand}`, html: env({ hero, titre: `Bonne nouvelle, ${esc(prenom)} : c'est disponible`, sujet: 'Bonne nouvelle', apercu: `${row.bienNom} vous attend ${quand}. Votre contrat et les coordonnées pour l'acompte arrivent très vite.`, corps:
     p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est disponible ${esc(quand)} pour ${esc(row.personnes)} voyageur${row.personnes > 1 ? 's' : ''}, et nous serons heureux de vous y accueillir.`)
@@ -267,7 +268,7 @@ if (action === 'accepter') {
       + `<p style="margin:10px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Inutile de faire un virement avant ce second mail : il contient les coordonnées exactes et la communication à indiquer.</p>`, 'La suite')
     + bloc(recapSejour(d, row), 'Votre séjour')
     + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version 1`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. Le client vient de recevoir un premier mail : c'est disponible, l'acompte est de <b>${eur(acompte)}</b>, et le contrat arrive. <b>Le contrat ne part chez lui qu'après votre clic.</b>`));
+  mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version 1`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. Le client vient de recevoir un premier mail : c'est disponible, l'acompte est de <b>${eur(acompte)}</b>, et le contrat arrive. <b>Le contrat ne part chez lui qu'après votre clic.</b> Sur le site, ces dates apparaissent déjà « en option ».`));
   html = page('C\'est noté', `<b>${esc(nom)}</b> vient d'apprendre que c'est disponible${acompte > 0 ? `, avec l'acompte de ${eur(acompte)}` : ''}. Le contrat vous attend dans votre boîte mail : vérifiez-le, puis cliquez sur « Envoyer au client » ou « Adapter ».`, true);
 } else if (action === 'adapter' || action === 'enregistrer') {
   if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez directement au client (répondez à son mail).`);
@@ -305,18 +306,19 @@ ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || 
 } else if (action === 'refuser') {
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a déjà été refusée.`);
   if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez directement au client.`);
+  if (statut === 'a_verifier' || statut === 'acceptee') bloque = { bien: row.bien, ref: row.ref, retirer: true };
   nouveauStatut = 'refusee';
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre demande pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Pas ces dates-là, malheureusement', sujet: 'Votre demande', apercu: 'Ces dates ne sont pas possibles, mais parlons-en.', corps:
     p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre demande pour <b>${esc(row.bienNom)}</b> ${esc(quand)}. Malheureusement, nous ne pouvons pas vous accueillir sur ces dates.`)
     + p(`Si vos dates sont souples, répondez à ce mail : nous regardons volontiers ce qui est possible autour, ou dans notre autre maison.`) + signature(R.nomHote) }) });
-  html = page('Demande refusée', `${esc(nom)} vient de recevoir un mot pour lui dire que ces dates ne sont pas possibles.`, true);
+  html = page('Demande refusée', `${esc(nom)} vient de recevoir un mot pour lui dire que ces dates ne sont pas possibles.${bloque ? ' L\'option sur ces dates est retirée du site.' : ''}`, true);
 } else if (action === 'acompte') {
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé.`);
   if (statut === 'a_verifier') return ko('Contrat pas encore envoyé', 'Le contrat attend encore votre vérification : cliquez d\'abord sur « Envoyer au client » dans le mail « À vérifier ».');
   if (statut !== 'acceptee') return ko('Demande pas encore acceptée', 'Acceptez d\'abord la demande depuis le premier mail, puis marquez l\'acompte reçu.');
   nouveauStatut = 'acompte_recu';
   const fin = new Date(row.depart + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() - 1);
-  bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: fin.toISOString().slice(0, 10), note: `${nom} (${row.ref})` } : null;
+  bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: fin.toISOString().slice(0, 10), note: `Réservé ${row.ref}`, ref: row.ref } : null;
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Merci ! Votre séjour à ${row.bienNom} est confirmé`, html: env({ hero, titre: `Merci ${esc(prenom)}, votre séjour est confirmé`, sujet: 'Séjour confirmé', apercu: `Acompte bien reçu. Voici le détail de votre séjour et de ce qu'il reste à régler.`, corps:
     p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre réservation : nous avons bien reçu votre acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}, et votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)} est <b>confirmé</b>. Voici le détail de votre séjour et de ce qu'il reste à régler :`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Votre séjour') + modalitesSolde(d, pm, total, acompte)

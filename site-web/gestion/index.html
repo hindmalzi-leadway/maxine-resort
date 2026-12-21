@@ -412,7 +412,7 @@ function lire(){
     b.nom = sec.querySelector(".f-nom").value.trim(); b.max = +sec.querySelector(".f-max").value; b.minNuits = +sec.querySelector(".f-min").value; b.prixBase = +sec.querySelector(".f-base").value; b.caution = +sec.querySelector(".f-caution").value; b.fraisMenage = +sec.querySelector(".f-menage").value || 0; b.persInclus = +sec.querySelector(".f-pers").value || b.max; b.supplementPers = +sec.querySelector(".f-supp").value || 0; b.noteTarifs = sec.querySelector(".f-note-tarifs").value.trim(); { const rn = +sec.querySelector(".f-remise-nuits").value || 0, rp = +sec.querySelector(".f-remise-pct").value || 0; b.remiseLongue = rn > 0 && rp > 0 ? { nuits: rn, pct: rp } : null; if (!b.remiseLongue) delete b.remiseLongue; } b.reglement = sec.querySelector(".f-reglement").value.trim(); b.contrat = sec.querySelector(".f-contrat").value.trim();
     b.options = [...sec.querySelectorAll(".t-options tbody tr")].map(tr => ({ id: (tr.querySelector(".o-nom").value.trim().toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "option"), nom: tr.querySelector(".o-nom").value.trim(), prix: +tr.querySelector(".o-prix").value, unite: tr.querySelector(".o-unite").value, aide: tr.querySelector(".o-aide").value.trim() })).filter(o => o.nom && o.prix > 0);
     b.periodes = [...sec.querySelectorAll(".t-periodes tbody tr")].map(tr => ({ nom: tr.querySelector(".p-nom").value.trim(), debut: tr.querySelector(".p-debut").value, fin: tr.querySelector(".p-fin").value, prix: +tr.querySelector(".p-prix").value, minNuits: +tr.querySelector(".p-min").value || b.minNuits })).filter(p => p.debut && p.fin && p.prix);
-    b.bloque = [...sec.querySelectorAll(".t-bloque tbody tr")].map(tr => ({ debut: tr.querySelector(".b-debut").value, fin: tr.querySelector(".b-fin").value, note: tr.querySelector(".b-note").value.trim() })).filter(p => p.debut && p.fin);
+    b.bloque = [...sec.querySelectorAll(".t-bloque tbody tr")].map(tr => { const o = { debut: tr.querySelector(".b-debut").value, fin: tr.querySelector(".b-fin").value, note: tr.querySelector(".b-note").value.trim() }; if (tr.querySelector(".b-type").value === "option") o.option = true; if (tr.dataset.ref) o.ref = tr.dataset.ref; return o; }).filter(p => p.debut && p.fin);
   }
 }
 
@@ -490,7 +490,7 @@ function rendreBien(id){
   <div class="carte">
     <h3>Dates bloquées</h3>
     <p class="aide">Réservations déjà prises (Airbnb, Abritel, amis…). Le formulaire du site préviendra le visiteur que ces dates sont indisponibles.</p>
-    <table class="t-bloque"><thead><tr><th>Du</th><th>Au (inclus)</th><th>Note (privée)</th><th></th></tr></thead><tbody></tbody></table>
+    <table class="t-bloque"><thead><tr><th>Du</th><th>Au (inclus)</th><th>Type</th><th>Note</th><th></th></tr></thead><tbody></tbody></table>
     <div style="margin-top:.8rem"><button class="btn btn-ghost btn-sm aj-bloque" type="button">+ Bloquer des dates</button></div>
   </div>
   <div class="carte">
@@ -501,7 +501,7 @@ function rendreBien(id){
   </div>`;
   const tbP = sec.querySelector(".t-periodes tbody"), tbB = sec.querySelector(".t-bloque tbody");
   const ligneP = p => { const tr=document.createElement("tr"); tr.innerHTML=`<td><input class="p-nom" type="text" value="${p.nom||""}" placeholder="Haute saison"></td><td><input class="p-debut" type="date" value="${p.debut||""}"></td><td><input class="p-fin" type="date" value="${p.fin||""}"></td><td><input class="p-prix" type="number" min="0" value="${p.prix||""}"></td><td><input class="p-min" type="number" min="1" value="${p.minNuits||""}" placeholder="${b.minNuits}"></td><td><button type="button" class="btn btn-danger btn-sm sup">✕</button></td>`; tbP.appendChild(tr); };
-  const ligneB = p => { const tr=document.createElement("tr"); tr.innerHTML=`<td><input class="b-debut" type="date" value="${p.debut||""}"></td><td><input class="b-fin" type="date" value="${p.fin||""}"></td><td><input class="b-note" type="text" value="${p.note||""}" placeholder="Réservation Airbnb"></td><td><button type="button" class="btn btn-danger btn-sm sup">✕</button></td>`; tbB.appendChild(tr); };
+  const ligneB = p => { const tr=document.createElement("tr"); tr.innerHTML=`<td><input class="b-debut" type="date" value="${p.debut||""}"></td><td><input class="b-fin" type="date" value="${p.fin||""}"></td><td><select class="b-type"><option value="">Réservé</option><option value="option"${p.option?" selected":""}>En option</option></select></td><td><input class="b-note" type="text" value="${esc(p.note||"")}" placeholder="Réservation Airbnb"></td><td><button type="button" class="btn btn-danger btn-sm sup">✕</button></td>`; if (p.ref) tr.dataset.ref = p.ref; tbB.appendChild(tr); };
   (b.periodes||[]).forEach(ligneP); (b.bloque||[]).forEach(ligneB);
   sec.querySelector(".aj-periode").addEventListener("click", () => { ligneP({}); });
   sec.querySelector(".aj-bloque").addEventListener("click", () => { ligneB({}); });

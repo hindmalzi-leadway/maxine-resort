@@ -742,11 +742,11 @@
     if (!Number.isFinite(+start) || !Number.isFinite(+end) || iso(start) !== arrivee || iso(end) !== depart || (Date.parse(depart)-Date.parse(arrivee))/86400000 > 366) return null;
     const extra = Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) * (+bien.supplementPers || 0);
     const d = new Date(arrivee + "T12:00:00"), fin = new Date(depart + "T12:00:00");
-    let total = 0, nuits = 0, minNuits = +bien.minNuits || 1, bloquees = 0, sansPrix = 0;
+    let total = 0, nuits = 0, minNuits = +bien.minNuits || 1, bloquees = 0, enOption = 0, sansPrix = 0;
     while (d < fin) {
       const s = iso(d); const pn = prixPour(bien, s); if (pn > 0) total += pn; else sansPrix++; nuits++;
       const p = periodePour(bien, s); if (p && +p.minNuits > minNuits) minNuits = +p.minNuits;
-      if (bloquePour(bien, s)) bloquees++;
+      const bq = bloquePour(bien, s); if (bq) { bloquees++; if (bq.option) enOption++; }
       d.setDate(d.getDate() + 1);
     }
     const supplement = extra * nuits;
@@ -761,7 +761,7 @@
     const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
     const horsTva = pct ? Math.round(tout / (1 + pct / 100)) : tout;
     const tva = tout - horsTva;
-    return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, enOption, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 

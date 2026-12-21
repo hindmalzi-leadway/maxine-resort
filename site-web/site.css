@@ -209,6 +209,9 @@ section.alt{background:var(--fond-2)}
 .j.passe{opacity:.3;cursor:default}
 .j.bloque{background:var(--bloque);color:var(--bloque-texte);text-decoration:line-through;cursor:not-allowed}
 .j.bloque small{color:var(--bloque-texte)}
+.j.bloque.option{background:repeating-linear-gradient(135deg,rgba(200,168,104,.22) 0 4px,rgba(200,168,104,.06) 4px 8px);color:var(--texte);text-decoration:none;opacity:.75}
+.j.bloque.option small{color:var(--accent)}
+.legende .legend-option::before{background:repeating-linear-gradient(135deg,rgba(200,168,104,.6) 0 3px,rgba(200,168,104,.15) 3px 6px);border-color:rgba(200,168,104,.5)}
 .j.sel{background:var(--accent);color:var(--accent-texte)}.j.sel small{color:var(--accent-texte);opacity:.75}
 .j.entre{background:var(--accent-pale);border-color:var(--accent-pale)}
 .legende{display:flex;gap:1.2rem;flex-wrap:wrap;font-size:.8rem;color:var(--gris);margin-top:1rem}
