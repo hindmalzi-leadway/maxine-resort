@@ -139,6 +139,13 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>Adresse de la villa<input type="text" id="p-adr-villa" placeholder="Rue, code postal, ville (Espagne)"></label>
         <label>Adresse de l'appartement<input type="text" id="p-adr-appartement" placeholder="Rue, code postal, ville (Espagne)"></label>
       </div>
+      <h3 style="margin-top:1.4rem">Signature du bailleur</h3>
+      <p class="aide">Une photo de la signature à l'encre foncée sur une feuille blanche, bien éclairée. Le fond est nettoyé et l'image recadrée automatiquement. Elle est apposée dans la case « Le Bailleur » de chaque contrat : le client reçoit un contrat déjà signé par vous.</p>
+      <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+        <div id="p-sig-apercu" style="min-width:220px;min-height:70px;border:1px dashed #c9bfa9;background:#fff;display:flex;align-items:center;justify-content:center;padding:.4rem;color:#8a8378;font-size:.85rem">Aucune signature</div>
+        <label style="margin:0">Choisir une photo<input type="file" id="p-sig-fichier" accept="image/*"></label>
+        <button type="button" class="btn btn-ghost btn-sm" id="p-sig-effacer">Retirer la signature</button>
+      </div>
     </div>
   </section>
 
@@ -287,8 +294,38 @@ $("#sortir").addEventListener("click", e => { e.preventDefault(); oublierCle(); 
 const VAR_PAIEMENT = "PAIEMENT";
 const urlVar = n => `https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}/actions/variables${n ? "/" + n : ""}`;
 const entetesGH = t => ({ Authorization: "Bearer " + t, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" });
-function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim(), bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() } }; }
-function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||""; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; }
+let SIG = { b64: "", dim: null };
+function apercuSignature() { const a = $("#p-sig-apercu"); a.textContent = ""; if (!SIG.b64) { a.textContent = "Aucune signature"; return; } const im = new Image(); im.src = "data:image/jpeg;base64," + SIG.b64; im.style.maxHeight = "70px"; im.style.maxWidth = "260px"; im.alt = "Signature"; a.appendChild(im); }
+async function traiterSignature(fichier) {
+  const url = URL.createObjectURL(fichier);
+  const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+  const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+  const w = Math.round(im.width * k), h = Math.round(im.height * k);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const cx = cv.getContext("2d"); cx.drawImage(im, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h), px = d.data;
+  let somme = 0; for (let i = 0; i < px.length; i += 4) somme += (px[i] + px[i + 1] + px[i + 2]) / 3;
+  const fond = somme / (px.length / 4), seuil = fond * 0.62;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, g = (px[i] + px[i + 1] + px[i + 2]) / 3;
+    let v = 255; if (g < seuil) { v = Math.max(0, Math.round((g / seuil) * 90)); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    px[i] = px[i + 1] = px[i + 2] = v;
+  }
+  if (x1 < 0) throw new Error("Aucune signature détectée sur la photo.");
+  cx.putImageData(d, 0, 0);
+  const m = 8; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, r = Math.min(1, 600 / cw, 220 / ch);
+  const out = document.createElement("canvas"); out.width = Math.round(cw * r); out.height = Math.round(ch * r);
+  const ox = out.getContext("2d"); ox.fillStyle = "#fff"; ox.fillRect(0, 0, out.width, out.height); ox.drawImage(cv, x0, y0, cw, ch, 0, 0, out.width, out.height);
+  URL.revokeObjectURL(url);
+  SIG = { b64: out.toDataURL("image/jpeg", 0.85).split(",")[1], dim: [out.width, out.height] };
+  apercuSignature();
+}
+document.addEventListener("change", e => { if (e.target && e.target.id === "p-sig-fichier" && e.target.files[0]) traiterSignature(e.target.files[0]).catch(err => { $("#p-sig-apercu").textContent = err.message || "Photo illisible."; }); });
+document.addEventListener("click", e => { if (e.target && e.target.id === "p-sig-effacer") { SIG = { b64: "", dim: null }; apercuSignature(); } });
+function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim(), bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() }, signature:SIG.b64, signatureDim:SIG.dim }; }
+function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||""; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; SIG = { b64: pm.signature||"", dim: pm.signatureDim||null }; apercuSignature(); }
 async function chargerPaiement() {
   const t = cleMemorisee(), etat = $("#p-etat"); afficherPaiement({});
   if (!cleValide(t)) { etat.textContent = "Entrez votre clé pour voir ces coordonnées."; return; }
