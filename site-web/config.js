@@ -753,12 +753,15 @@
     const lignesExtras = (extras || []).map(x => ({ nom: x.nom, montant: x.unite === "nuit" ? (+x.prix || 0) * nuits : (+x.prix || 0), unite: x.unite || "sejour", prix: +x.prix || 0 }));
     const totalExtras = lignesExtras.reduce((a, x) => a + x.montant, 0);
     const menage = Math.max(0, +bien.fraisMenage || 0);
-    const tout = total + supplement + totalExtras + menage;
+    /* Remise séjour long : remiseLongue = { nuits: 14, pct: 5 }, sur la location (nuits + supplément voyageurs) */
+    const rl = bien.remiseLongue || {}, remisePct = +rl.pct > 0 && +rl.nuits > 0 && nuits >= +rl.nuits && !sansPrix ? +rl.pct : 0;
+    const remise = remisePct ? Math.round((total + supplement) * remisePct / 100) : 0;
+    const tout = total + supplement - remise + totalExtras + menage;
     /* Les prix affichés sont TTC ; la TVA (tvaPct, Espagne 10 %) est extraite pour le détail. */
     const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
     const horsTva = pct ? Math.round(tout / (1 + pct / 100)) : tout;
     const tva = tout - horsTva;
-    return { sejour: total, supplement, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 

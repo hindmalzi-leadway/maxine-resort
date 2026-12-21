@@ -1,0 +1,140 @@
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = n => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
+const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+/* Charte du site : charbon #141618, doré #C8A868, sable #F6F2EA. Mise en page en tableaux pour Gmail / Outlook / Apple Mail. */
+const SERIF = "Georgia,'Times New Roman',serif", SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
+const P = 'margin:0 0 16px;font-family:' + SERIF + ';font-size:16px;line-height:1.65;color:#2a2c2e';
+const p = html => `<p style="${P}">${html}</p>`;
+const note = html => `<p style="margin:0 0 16px;font-family:${SANS};font-size:13px;line-height:1.6;color:#7a7368">${html}</p>`;
+const btn = (href, txt, secondaire) => `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="display:inline-table;margin:4px 10px 6px 0"><tr><td style="border-radius:3px;background:${secondaire ? '#ffffff' : '#C8A868'};border:1px solid ${secondaire ? '#141618' : '#C8A868'}"><a href="${href}" style="display:inline-block;padding:13px 24px;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#141618;text-decoration:none">${txt}</a></td></tr></table>`;
+const bloc = (html, titre) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0 22px"><tr><td style="background:#F6F2EA;border-top:2px solid #C8A868;padding:20px 22px">${titre ? `<p style="margin:0 0 12px;font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#A98B55">${titre}</p>` : ''}${html}</td></tr></table>`;
+const siteNet = u => String(u || 'https://www.maxineresort.com').replace(/\/+$/, '');
+const heroPour = (siteUrl, bien) => ['villa', 'appartement'].includes(bien) ? `${siteNet(siteUrl)}/assets/mail/hero-${bien}.jpg` : '';
+const signature = nomHote => `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:26px 0 4px"><tr><td style="font-family:${SERIF};font-size:16px;color:#2a2c2e;line-height:1.5">À très bientôt,</td></tr><tr><td style="padding:4px 0 2px;font-family:${SERIF};font-style:italic;font-size:30px;color:#141618">${esc(nomHote || 'Maxine')}</td></tr><tr><td style="font-family:${SANS};font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#A98B55">Maxine Resort · Alicante &amp; Platja de Piles</td></tr></table>`;
+/* Enveloppe complète : en-tête charbon avec le logo, photo optionnelle, contenu, pied. */
+function enveloppe(o) {
+  const site = siteNet(o.siteUrl), nomSite = site.replace(/^https?:\/\//, '');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.sujet || 'Maxine Resort')}</title></head>
+<body style="margin:0;padding:0;background:#F6F2EA">
+<div style="display:none;max-height:0;overflow:hidden;color:#F6F2EA">${esc(o.apercu || '')}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6F2EA"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:100%">
+<tr><td align="center" style="background:#141618;padding:30px 24px 26px"><a href="${site}/" style="text-decoration:none"><img src="${site}/assets/mail/wordmark-gold.png" width="200" height="52" alt="Maxine Resort" style="display:block;border:0;width:200px;height:auto"></a>${o.kicker ? `<p style="margin:18px 0 0;font-family:${SANS};font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#C8A868">${esc(o.kicker)}</p>` : ''}</td></tr>
+<tr><td style="background:#C8A868;height:3px;line-height:3px;font-size:0">&nbsp;</td></tr>
+${o.hero ? `<tr><td style="background:#141618;line-height:0"><img src="${o.hero}" width="600" alt="" style="display:block;border:0;width:100%;height:auto"></td></tr>` : ''}
+<tr><td style="background:#ffffff;padding:36px 40px 30px">
+${o.titre ? `<h1 style="margin:0 0 22px;font-family:${SERIF};font-weight:normal;font-size:27px;line-height:1.25;color:#141618">${o.titre}</h1>` : ''}
+${o.corps}
+</td></tr>
+<tr><td style="background:#ffffff;border-top:1px solid #E8E2D6;padding:18px 40px 22px;font-family:${SANS};font-size:12px;line-height:1.6;color:#8a8378">${o.pied || ''}${o.ref ? `Référence <b style="color:#5a554c">${esc(o.ref)}</b> · ` : ''}<a href="${site}/" style="color:#A98B55;text-decoration:none">${esc(nomSite)}</a></td></tr>
+</table>
+<p style="margin:18px 0 0;font-family:${SANS};font-size:11px;line-height:1.6;color:#9a9388">Maxine Resort · Maxine Resort Hacienda Alicante &amp; Maxine Resort Platja de Piles</p>
+</td></tr></table></body></html>`;
+}
+const td = 'padding:7px 10px 7px 0;border-bottom:1px solid #E8E2D6;vertical-align:top;font-family:' + SERIF + ';font-size:15px;line-height:1.5;color:#2a2c2e';
+const tdL = td + ';color:#7a7368;width:34%;white-space:nowrap';
+const tdR = td + ';text-align:right;white-space:nowrap';
+/* Récapitulatif du séjour : qui, quand, combien, et le détail des coûts (d = données envoyées par le site, row = ligne enregistrée) */
+function recapSejour(d, row, opts) {
+  opts = opts || {};
+  const est = d.estimation || {}, cond = d.conditions || {};
+  const total = +(row.total != null ? row.total : est.total) || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
+  const nuits = +est.nuits || 0;
+  let h = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
+  const ligne = (a, b) => `<tr><td style="${tdL}">${a}</td><td style="${td}">${b}</td></tr>`;
+  h += ligne('Logement', `<b>${esc(row.bienNom)}</b>`);
+  if (row.arrivee && row.depart) h += ligne('Séjour', `du <b>${esc(fLong(row.arrivee))}</b><br>au <b>${esc(fLong(row.depart))}</b>${nuits ? ` <span style="color:#7a7368">(${nuits} nuit${nuits > 1 ? 's' : ''})</span>` : ''}`);
+  if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}, ${esc(d.enfants || 0)} enfant${d.enfants > 1 ? 's' : ''})</span>` : ''}`);
+  if (cond.arrivee) h += ligne('Horaires', `arrivée ${esc(cond.arrivee)}, départ ${esc(cond.depart || '')}`);
+  h += ligne('Contact', `${esc(row.nom)}<br><a href="mailto:${esc(row.email)}" style="color:#A98B55;text-decoration:none">${esc(row.email)}</a>${row.tel ? '<br>' + esc(row.tel) : ''}`);
+  if (d.message) h += ligne('Message', `<i>${esc(d.message).replace(/\n/g, '<br>')}</i>`);
+  h += `</table>`;
+  if (est.surDemande) {
+    h += p(`<b>Prix : sur demande pour ces dates</b> (à préciser par le propriétaire).`).replace('margin:0 0 16px', 'margin:16px 0 0');
+  } else if (total > 0) {
+    h += `<p style="margin:22px 0 10px;font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#A98B55">Détail des coûts</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
+    const l = (a, b, gras) => `<tr><td style="${td}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + a + '</b>' : a}</td><td style="${tdR}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + b + '</b>' : b}</td></tr>`;
+    if (est.sejour > 0) h += l(`Séjour${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, eur(est.sejour));
+    if (est.supplement > 0) h += l(`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, eur(est.supplement));
+    if (est.remise > 0) h += l(`Remise séjour long <span style="color:#7a7368;font-size:13px">(${esc(est.remisePct)} % dès ${esc(est.remiseNuits || 14)} nuits)</span>`, '− ' + eur(est.remise));
+    (est.extras || []).forEach(x => { if (x && x.montant > 0) h += l(`Option choisie : ${esc(x.nom)}${x.prix && x.unite ? ` <span style="color:#7a7368;font-size:13px">(${esc(x.prix)} €/${esc(x.unite)}, en supplément)</span>` : ''}`, eur(x.montant)); });
+    if (est.menage > 0) h += l('Ménage de fin de séjour', eur(est.menage));
+    if (est.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(est.prixConvenu));
+    if (est.ajustement) h += l(`Ajustement convenu${est.ajustement < 0 ? ' (remise)' : ''}`, (est.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(est.ajustement)));
+    if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA ${esc(est.tvaPct)} % : ${eur(est.tva)} (hors TVA ${eur(est.horsTva)})</span>`, '');
+    h += l('Total du séjour', eur(total), true);
+    if (acompte > 0) {
+      h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
+      h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
+    }
+    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">à l'arrivée, restituée après l'état des lieux</span>`, eur(caution));
+    h += `</table>`;
+  }
+  return h;
+}
+function modalitesSolde(d, pm, total, acompte) {
+  const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
+  if (!(total > 0)) return '';
+  return p(`<b>Le solde de ${eur(solde)}</b> se règle au choix : par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}, ou en espèces, remis à l'arrivée${pm && pm.surPlace ? ` (${esc(pm.surPlace)})` : ''}.${caution > 0 ? ` La caution de <b>${eur(caution)}</b> est remise à l'arrivée, par virement reçu avant ou en espèces, et restituée après l'état des lieux.` : ''}${cond.annulationJours ? ` Annulation sans frais jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
+}
+const w = $('Demande du site').first().json;
+const b = w.body || {};
+const R = $('Réglages').first().json;
+const refus = raison => [{ json: { valide: false, raison, reponse: { success: false, message: raison } } }];
+if (String(b.hp || '').trim()) return refus('spam');
+const type = ['demande', 'avis', 'message'].includes(b.type) ? b.type : 'message';
+const nom = String(b.nom || '').trim().slice(0, 120);
+const email = String(b.email || '').trim().slice(0, 200);
+if (!nom || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return refus('Nom ou e-mail manquant');
+const tel = String(b.tel || '').trim().slice(0, 60);
+const message = String(b.message || '').trim().slice(0, 4000);
+const recap = String(b.recap || message).trim().slice(0, 6000);
+const bien = String(b.bien || '').trim().slice(0, 40);
+const bienNom = String(b.bienNom || 'Maxine Resort').trim().slice(0, 120);
+const arrivee = /^\d{4}-\d{2}-\d{2}$/.test(b.arrivee || '') ? b.arrivee : '';
+const depart = /^\d{4}-\d{2}-\d{2}$/.test(b.depart || '') ? b.depart : '';
+const personnes = Math.max(0, parseInt(b.personnes, 10) || 0);
+const est = b.estimation || {};
+const total = Math.max(0, Math.round(+est.total || 0));
+const cond = b.conditions || {};
+const pct = +cond.acomptePct > 0 ? +cond.acomptePct : 30;
+const acompte = total > 0 && !est.surDemande ? Math.round(total * pct / 100) : 0;
+const now = new Date();
+const ymd = now.toISOString().slice(2, 10).replace(/-/g, '');
+const alea = n => { let s = ''; while (s.length < n) s += Math.random().toString(36).slice(2); return s.slice(0, n).toUpperCase(); };
+const ref = `MR-${ymd}-${alea(4)}`;
+const jeton = (alea(16) + alea(16)).toLowerCase();
+const base = String(w.webhookUrl || '').replace(/\/maxine-demande\/?$/, '/maxine-decision') || String(R.decisionUrl || '');
+const lien = a => `${base}?ref=${encodeURIComponent(ref)}&j=${jeton}&a=${a}`;
+const row = { ref, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte };
+const d = Object.assign({}, b, { message });
+const titre = type === 'demande' ? 'Demande de séjour' : type === 'avis' ? 'Nouvel avis' : 'Message du site';
+const quand = arrivee && depart ? ` du ${fLong(arrivee)} au ${fLong(depart)}` : '';
+const prenom = nom.split(/\s+/)[0];
+const hero = heroPour(R.siteUrl, bien);
+const detail = type === 'demande' ? bloc(recapSejour(d, row), 'Votre séjour') : bloc(`<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`, type === 'avis' ? 'Votre avis' : 'Votre message');
+const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande') : bloc(`<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`, type === 'avis' ? 'L\'avis' : 'Le message');
+/* Mail au propriétaire */
+let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style="color:#A98B55;text-decoration:none">${esc(email)}</a>${tel ? ' · ' + esc(tel) : ''}${type === 'avis' && b.note ? ` · note ${esc(b.note)}/5` : ''}`) + detailProprio;
+if (type === 'demande') {
+  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Prix sur demande pour ces dates : le mail de validation ne contiendra pas de montant, précisez-le au client par mail.')
+    + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('refuser'), 'Refuser', true)}</div>`
+    + note(`« Accepter » envoie à ${esc(prenom)} le mail de validation avec le détail des coûts et les coordonnées de virement pour l'acompte. « Refuser » lui envoie un mot poli. Vous pouvez aussi simplement répondre à ce mail : votre réponse part directement chez ${esc(nom)}.`);
+} else {
+  corpsProprio += note(`Répondez simplement à ce mail : votre réponse part directement chez ${esc(nom)}.`);
+}
+const htmlProprio = enveloppe({ siteUrl: R.siteUrl, kicker: 'Espace propriétaires', titre: `${esc(titre)} · ${esc(bienNom)}`, corps: corpsProprio, ref, sujet: titre, apercu: type === 'demande' ? `${nom}, ${personnes} pers.${quand}, ${total > 0 ? eur(total) : 'sur demande'}` : `${nom} : ${message.slice(0, 120)}`, pied: 'Mail automatique du site. ' });
+/* Mail au client */
+const intro = type === 'demande'
+  ? `Nous avons bien reçu votre demande pour <b>${esc(bienNom)}</b>${esc(quand)}, et nous vous en remercions. ${esc(R.nomHote)} la regarde personnellement et vous répond ${esc(R.delaiReponse)}.`
+  : type === 'avis' ? 'Merci beaucoup pour votre avis, il nous touche. Nous le relisons et le publions sur le site très vite.'
+  : `Nous avons bien reçu votre message. ${esc(R.nomHote)} vous répond ${esc(R.delaiReponse)}.`;
+const corpsClient = p(`Bonjour ${esc(prenom)},`) + p(intro) + detail
+  + (type === 'demande' ? p(`Rien n'est réservé ni payé à ce stade : la réservation sera confirmée après notre accord et le versement de l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}. Vous recevrez alors un mail avec tout le détail.`) : '')
+  + p('Une question en attendant ? Répondez simplement à ce mail.') + signature(R.nomHote);
+const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'Votre demande est bien arrivée' : type === 'avis' ? 'Merci pour votre avis' : 'Votre message est bien arrivé', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `${R.nomHote} vous répond ${R.delaiReponse}.` : 'Merci, nous revenons vers vous très vite.' });
+const mails = [
+  { to: R.proprietaireEmail, replyTo: email, subject: `[Maxine Resort] ${titre} – ${nom}${arrivee ? ' – ' + arrivee + ' → ' + depart : ''}`, html: htmlProprio },
+  { to: email, replyTo: R.proprietaireEmail, subject: type === 'demande' ? `Votre demande pour ${bienNom} est bien arrivée` : type === 'avis' ? 'Merci pour votre avis – Maxine Resort' : 'Votre message est bien arrivé – Maxine Resort', html: htmlClient }
+];
+return [{ json: { valide: true, ref, jeton, statut: 'nouvelle', type, bien, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte, recap, donnees: JSON.stringify(d).slice(0, 20000), historique: `${now.toISOString()} reçue`, mails, reponse: { success: true, ref } } }];

@@ -56,6 +56,7 @@ function recapSejour(d, row, opts) {
     const l = (a, b, gras) => `<tr><td style="${td}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + a + '</b>' : a}</td><td style="${tdR}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + b + '</b>' : b}</td></tr>`;
     if (est.sejour > 0) h += l(`Séjour${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, eur(est.sejour));
     if (est.supplement > 0) h += l(`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, eur(est.supplement));
+    if (est.remise > 0) h += l(`Remise séjour long <span style="color:#7a7368;font-size:13px">(${esc(est.remisePct)} % dès ${esc(est.remiseNuits || 14)} nuits)</span>`, '− ' + eur(est.remise));
     (est.extras || []).forEach(x => { if (x && x.montant > 0) h += l(`Option choisie : ${esc(x.nom)}${x.prix && x.unite ? ` <span style="color:#7a7368;font-size:13px">(${esc(x.prix)} €/${esc(x.unite)}, en supplément)</span>` : ''}`, eur(x.montant)); });
     if (est.menage > 0) h += l('Ménage de fin de séjour', eur(est.menage));
     if (est.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(est.prixConvenu));
@@ -87,6 +88,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
   const nuits = +est.nuits || 0;
   if (est.sejour > 0) lignes.push([`Location${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, est.sejour]);
   if (est.supplement > 0) lignes.push([`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, est.supplement]);
+  if (est.remise > 0) lignes.push([`Remise séjour long (${est.remisePct} % dès ${est.remiseNuits || 14} nuits)`, -est.remise]);
   (est.extras || []).forEach(x => { if (x && x.montant > 0) lignes.push([`Option : ${x.nom}`, x.montant, x.prix && x.unite ? `${x.prix} €/${x.unite}` : '']); });
   if (est.menage > 0) lignes.push(['Frais de ménage de fin de séjour', est.menage]);
   if (est.prixConvenu > 0) lignes.push(['Prix convenu pour le séjour', est.prixConvenu]);

@@ -100,6 +100,7 @@
       `<tr><td><strong>Reste de l'année</strong></td><td>en dehors des périodes ci-dessus</td><td>${esc(b.minNuits)} nuits</td><td><b>${b.prixBase > 0 ? eur(b.prixBase) : "Sur demande"}</b></td></tr></tbody></table>`;
     const r = $("#tarifs-regles"); if (r) r.innerHTML = `
       <div><b>*Prix pour ${esc(b.persInclus)} personnes</b>Au-delà, comptez ${eur(b.supplementPers)} par personne et par nuit, jusqu'à ${esc(b.max)} personnes.</div>
+      ${b.remiseLongue && +b.remiseLongue.pct > 0 && +b.remiseLongue.nuits > 0 ? `<div><b>Séjour long</b>${esc(b.remiseLongue.pct)} % de remise sur la location dès ${esc(b.remiseLongue.nuits)} nuits (deux semaines), calculée automatiquement.</div>` : ""}
       <div><b>Caution</b>${b.caution ? eur(b.caution) + ", bloquée à l'arrivée et restituée après l'état des lieux." : "Aucune caution demandée."}</div>
       <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l'arrivée.</div>
       <div><b>Horaires</b>Arrivée ${esc(CFG.conditions.arrivee)}, départ ${esc(CFG.conditions.depart)}. ${esc(listeSupplements(b).join(" "))}</div>${b.fraisMenage > 0 ? `<div><b>Ménage</b>Ménage de fin de séjour : ${eur(b.fraisMenage)} par séjour, ajouté à l'estimation.</div>` : ""}${b.noteTarifs ? `<div><b>Bon à savoir</b>${esc(b.noteTarifs)}</div>` : ""}`;
@@ -255,6 +256,7 @@
     let lignes = `<div class="ligne"><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""} · ${fmtCourt(selIn)} → ${fmtCourt(selOut)}</span><span>${eur(e.sejour)}</span></div>`;
     if (e.extraPers > 0) lignes += `<div class="ligne"><span>${e.extraPers} personne${e.extraPers > 1 ? "s" : ""} au-delà de ${b.persInclus} · ${eur(b.supplementPers)} × ${e.nuits} nuits</span><span>${eur(e.supplement)}</span></div>`;
     else lignes += `<div class="ligne"><span>${pers} personne${pers > 1 ? "s" : ""} (${b.persInclus} incluses dans le prix)</span><span>inclus</span></div>`;
+    if (e.remise > 0) lignes += `<div class="ligne"><span>Remise séjour long · ${e.remisePct} % dès ${e.remiseNuits} nuits</span><span>− ${eur(e.remise)}</span></div>`;
     (e.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
     if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(e.menage)}</span></div>`;
     if (e.tvaPct > 0) lignes += `<div class="ligne detail"><span>Hors TVA</span><span>${eur(e.horsTva)}</span></div><div class="ligne detail"><span>TVA espagnole ${e.tvaPct} %</span><span>${eur(e.tva)}</span></div>`;
@@ -414,7 +416,7 @@ Nous aimerions séjourner à ${b.nom}.
 Arrivée : ${fmtLong(selIn)}
 Départ : ${fmtLong(selOut)} (${est.nuits} nuit${est.nuits > 1 ? "s" : ""})
 Voyageurs : ${$("#f-ad").value} adulte(s), ${$("#f-enf").value || 0} enfant(s)
-${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.menage > 0 && !est.surDemande ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}${est.tvaPct > 0 && !est.surDemande ? "Hors TVA : " + eur(est.horsTva) + " · TVA " + est.tvaPct + " % : " + eur(est.tva) + "\n" : ""}${est.surDemande ? "Prix : sur demande pour ces dates" : "Estimation vue sur le site : " + eur(est.total) + (est.tvaPct > 0 ? " TVA incluse" : "")}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
+${est.extras && est.extras.length ? "Options : " + est.extras.map(x => x.nom).join(", ") + "\n" : ""}${est.remise > 0 && !est.surDemande ? "Remise séjour long (" + est.remisePct + " %) : − " + eur(est.remise) + "\n" : ""}${est.menage > 0 && !est.surDemande ? "Ménage de fin de séjour : " + eur(est.menage) + "\n" : ""}${est.tvaPct > 0 && !est.surDemande ? "Hors TVA : " + eur(est.horsTva) + " · TVA " + est.tvaPct + " % : " + eur(est.tva) + "\n" : ""}${est.surDemande ? "Prix : sur demande pour ces dates" : "Estimation vue sur le site : " + eur(est.total) + (est.tvaPct > 0 ? " TVA incluse" : "")}${b.caution ? " (+ caution " + eur(b.caution) + ")" : ""}
 
 ${$("#f-msg").value.trim() ? $("#f-msg").value.trim() + "\n\n" : ""}${$("#f-nom").value} · ${$("#f-mail").value}${$("#f-tel").value ? " · " + $("#f-tel").value : ""}
 
