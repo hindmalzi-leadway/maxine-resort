@@ -102,7 +102,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
   const caution = +d.caution || +b.caution || 0;
   const aujourdHui = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
   return {
-    ref: row.ref, bienNom: row.bienNom, date: aujourdHui,
+    ref: row.ref, version: (d.adaptation && d.adaptation.version) || 1, bienNom: row.bienNom, date: aujourdHui,
     bailleur: { nom: pm.bailleur || '', passeport: pm.passeport || '' },
     adresse: pa[row.bien] || '',
     proprieteDe: villa ? 'Propriétaire de la villa située à' : 'Propriétaire de l\'appartement situé à',
@@ -156,8 +156,9 @@ if (action === 'enregistrer' && statut === 'a_verifier') {
     if (n.caution != null) nAd.caution = n.caution;
     if (txt(q.conditions)) nAd.conditions = txt(q.conditions);
     if (txt(q.message)) nAd.message = txt(q.message);
+    nAd.version = ((d.adaptation && d.adaptation.version) || 1) + 1;
     delete d.adaptation;
-    if (Object.keys(nAd).length) { nAd.le = new Date().toISOString(); d.adaptation = nAd; }
+    nAd.le = new Date().toISOString(); d.adaptation = nAd;
   }
 }
 const dOrig = JSON.parse(JSON.stringify(d));
@@ -191,6 +192,8 @@ let nouveauStatut = statut, bloque = null, html = '';
 const communication = String(pm.communication || '{nom} {arrivee} {depart}').replace('{nom}', nom.split(/\s+/).slice(-1)[0]).replace('{arrivee}', row.arrivee).replace('{depart}', row.depart).replace(/\s+/g, ' ').trim().slice(0, 140);
 const aPm = !!(pm.iban && pm.titulaire);
 const preSigne = !!(pm.signature && pm.bailleur);
+const version = (d.adaptation && d.adaptation.version) || 1;
+const nomFichierProprio = `Contrat ${row.ref} ${nom} - version ${version}.pdf`.replace(/[\\/:*?"<>|]/g, '');
 const avertissements = () => (!aPm && acompte > 0 ? p(`<span style="color:#b00020"><b>Attention :</b> aucune coordonnée bancaire n'est enregistrée dans l'espace propriétaires (${esc(site)}/gestion/, carte « Coordonnées de paiement »). Le contrat et le mail au client n'auront pas d'IBAN.</span>`) : '')
   + (!pm.bailleur || !(pm.adresses || {})[row.bien] ? p(`<span style="color:#b00020"><b>Contrat :</b> le nom du bailleur, le passeport ou l'adresse du logement ne sont pas encore remplis dans l'espace propriétaires (carte « Coordonnées de paiement », partie « Le bailleur »). Le contrat a des blancs à cet endroit.</span>`) : '')
   + (!pm.signature ? note('Votre signature n\'est pas encore enregistrée dans l\'espace propriétaires : le contrat part sans signature du bailleur.') : '');
@@ -205,9 +208,10 @@ const resumeAdaptation = () => {
   return l.length ? bloc(l.map(x => `<p style="${P};margin:0 0 8px;font-size:15px">${x}</p>`).join(''), 'Vos adaptations') : '';
 };
 const boutonsVerif = () => `<div style="margin:6px 0 10px">${btn(lien('envoyer'), 'Tout est bon : envoyer au client')}${btn(lien('adapter'), 'Adapter le contrat', true)}</div>`;
-const mailVerification = (titre, intro) => ({ joindreContrat: true, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] À vérifier : contrat de ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre, sujet: 'Contrat à vérifier', pied: 'Mail automatique du site. ', apercu: 'Vérifiez le contrat joint, puis envoyez-le au client ou adaptez-le.', corps:
+const mailVerification = (titre, intro) => ({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] À vérifier : contrat de ${nom}, version ${version} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre, sujet: 'Contrat à vérifier', pied: 'Mail automatique du site. ', apercu: 'Vérifiez le contrat joint, puis envoyez-le au client ou adaptez-le.', corps:
   p(intro)
-  + p('<b>Ouvrez le contrat joint (PDF)</b> et vérifiez que tout est en ordre : dates, voyageurs, montants, acompte, caution. Ensuite :')
+  + p(`<b>Ouvrez le contrat joint</b> (« ${esc(nomFichierProprio)} »)${version > 1 ? `. C'est la <b>version ${version}</b> : elle remplace les précédentes, seule celle-ci peut partir chez le client.` : ''}`)
+  + p('Vérifiez que tout est en ordre : dates, voyageurs, montants, acompte, caution. Ensuite :')
   + boutonsVerif()
   + note('« Envoyer au client » : il reçoit le contrat et les coordonnées bancaires pour l\'acompte. « Adapter » : une page s\'ouvre pour changer le prix, l\'acompte, la caution, ajouter une condition particulière au contrat ou un mot pour le client ; vous recevez ensuite un nouveau contrat à vérifier.')
   + resumeAdaptation() + avertissements()
@@ -231,15 +235,15 @@ const mailsValidationClient = () => {
   const etapes = bloc(
     (acompte > 0 ? etape(1, `<b>Versez l'acompte de</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(acompte)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${esc(cond.acomptePct || 30)} % du séjour, par virement ou Wero : les coordonnées sont juste en dessous, et aussi dans le contrat.</span>`) : '')
     + etape(acompte > 0 ? 2 : 1, `<b>Signez le contrat de location joint à ce mail</b> <span style="font-family:${SANS};font-size:13px;color:#7a7368">(pièce jointe PDF « Contrat de location ${esc(row.ref)} »)</span>.<br>Il est déjà rempli avec toutes les informations de votre séjour${preSigne ? ` et <b>déjà signé par ${signeur}</b>` : ''}. Il vous suffit d'indiquer votre numéro de passeport et votre adresse, de le signer avec la mention « Lu et approuvé », puis de nous le renvoyer en répondant à ce mail (une photo ou un scan suffit).`)
-    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Dès réception de l'acompte, vous recevez la confirmation et les dates sont bloquées pour vous. D'ici là, elles restent ouvertes à d'autres voyageurs.</p>`,
+    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Vos dates sont réservées pour vous en option : la réservation devient définitive dès réception de l'acompte, et vous recevez alors votre confirmation.</p>`,
     'Pour confirmer votre réservation');
   const mot = ad && ad.message ? bloc(`<p style="${P};margin:0;font-style:italic">${esc(ad.message).replace(/\n/g, '<br>')}</p>`, `Un mot de ${esc(R.nomHote)}`) : '';
   mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: `Votre contrat de location et l'acompte pour ${row.bienNom}`, html: env({ hero, titre: `Votre contrat et l'acompte, ${esc(prenom)}`, sujet: 'Contrat et acompte', apercu: `Acompte de ${eur(acompte)} à verser et contrat de location en pièce jointe.`, corps:
     p(`Bonjour ${esc(prenom)},`) + p(`Comme promis, voici de quoi confirmer votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)}. Il reste deux petites étapes :`)
     + mot + etapes + paiement + bloc(recapSejour(d, row), 'Votre séjour')
     + modalitesSolde(d, pm, total, acompte) + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push({ joindreContrat: true, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Contrat envoyé à ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', pied: 'Mail automatique du site. ', corps:
-    p(`Le contrat de location (copie jointe) et les coordonnées bancaires viennent de partir chez <b>${esc(nom)}</b>${acompte > 0 ? `, avec un acompte de <b>${eur(acompte)}</b> à verser` : ''}.`)
+  mails.push({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Contrat envoyé à ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', pied: 'Mail automatique du site. ', corps:
+    p(`Le contrat de location (version ${version}, copie jointe) et les coordonnées bancaires viennent de partir chez <b>${esc(nom)}</b>${acompte > 0 ? `, avec un acompte de <b>${eur(acompte)}</b> à verser` : ''}.`)
     + bloc(recapSejour(d, row), 'Le séjour')
     + p('Quand le virement de l\'acompte est arrivé sur votre compte, cliquez ici : le client reçoit sa confirmation avec le détail de ce qu\'il reste à payer, et les dates sont bloquées sur le site.')
     + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'Acompte reçu : confirmer le séjour')}</div>` }) });
@@ -255,10 +259,11 @@ if (action === 'accepter') {
     p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est disponible ${esc(quand)} pour ${esc(row.personnes)} voyageur${row.personnes > 1 ? 's' : ''}, et nous serons heureux de vous y accueillir.`)
     + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">Pour réserver, un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> est demandé, soit :</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(acompte)}</p>` : '')
       + `<p style="${P};margin:0">Vous allez recevoir <b>dans un second mail</b> votre <b>contrat de location</b> (en PDF, déjà rempli) et les <b>coordonnées bancaires</b> pour verser l'acompte. ${esc(R.nomHote)} relit le contrat avant de vous l'envoyer : comptez quelques heures, au plus tard le lendemain.</p>`
-      + `<p style="margin:12px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Inutile de faire un virement avant ce second mail. Les dates sont bloquées pour vous dès réception de l'acompte.</p>`, 'La suite')
+      + `<p style="${P};margin:14px 0 0"><b>Vos dates sont dès maintenant réservées pour vous, en option.</b> La réservation devient définitive dès que nous recevons l'acompte.</p>`
+      + `<p style="margin:10px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Inutile de faire un virement avant ce second mail : il contient les coordonnées exactes et la communication à indiquer.</p>`, 'La suite')
     + bloc(recapSejour(d, row), 'Votre séjour')
     + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)}`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. Le client vient de recevoir un premier mail : c'est disponible, l'acompte est de <b>${eur(acompte)}</b>, et le contrat arrive. <b>Le contrat ne part chez lui qu'après votre clic.</b>`));
+  mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version 1`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. Le client vient de recevoir un premier mail : c'est disponible, l'acompte est de <b>${eur(acompte)}</b>, et le contrat arrive. <b>Le contrat ne part chez lui qu'après votre clic.</b>`));
   html = page('C\'est noté', `<b>${esc(nom)}</b> vient d'apprendre que c'est disponible${acompte > 0 ? `, avec l'acompte de ${eur(acompte)}` : ''}. Le contrat vous attend dans votre boîte mail : vérifiez-le, puis cliquez sur « Envoyer au client » ou « Adapter ».`, true);
 } else if (action === 'adapter' || action === 'enregistrer') {
   if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez directement au client (répondez à son mail).`);
@@ -267,8 +272,8 @@ if (action === 'accepter') {
     if (erreurForm) return ko('Montant non compris', erreurForm);
     nouveauStatut = 'a_verifier';
     contrat = donneesContrat(row, d, pm, cfg, communication);
-    mails.push(mailVerification(`Nouveau contrat à vérifier · ${esc(nom)}`, `Vos changements sont enregistrés. Voici le <b>contrat mis à jour</b> pour <b>${esc(nom)}</b>. Il ne part chez le client qu'après votre clic.`));
-    html = page('C\'est enregistré', `Le contrat mis à jour vous attend dans votre boîte mail. Vérifiez-le, puis cliquez sur « Envoyer au client », ou adaptez-le encore.`, true);
+    mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version ${version}`, `Vos changements sont enregistrés. Voici la <b>version ${version} du contrat</b> pour <b>${esc(nom)}</b>. Il ne part chez le client qu'après votre clic.`));
+    html = page('C\'est enregistré', `La version ${version} du contrat vous attend dans votre boîte mail (« À vérifier : contrat de ${esc(nom)}, version ${version} »). Vérifiez-le, puis cliquez sur « Envoyer au client », ou adaptez-le encore.`, true);
   } else {
   /* Formulaire d'adaptation */
   const estO = dOrig.estimation || {};

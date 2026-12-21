@@ -184,7 +184,7 @@ function contratPDF(c) {
   const t2 = `Arrendamiento de temporada · ${c.bienNom}`;
   doc.text(M + (L - pdfWidth(t2, 'I', 11)) / 2, y - 11, t2, 'I', 11, C_OR);
   y -= 22;
-  const t3 = `Référence ${c.ref} · établi le ${fLong(c.date)}`;
+  const t3 = `Référence ${c.ref}${c.version > 1 ? ` · version ${c.version}` : ''} · établi le ${fLong(c.date)}`;
   doc.text(M + (L - pdfWidth(t3, 'H', 7.8)) / 2, y - 8, t3, 'H', 7.8, C_GRIS);
   y -= 24;
   doc.line(M + L / 2 - 40, y, M + L / 2 + 40, y, 1, C_OR);
@@ -316,6 +316,6 @@ if (T.contrat) {
 return (T.mails || []).map(m => {
   const avec = !!(m.joindreContrat && bin);
   const it = { json: Object.assign({}, m, { avecContrat: avec }) };
-  if (avec) it.binary = { contrat: bin };
+  if (avec) it.binary = { contrat: m.nomContrat ? Object.assign({}, bin, { fileName: m.nomContrat }) : bin };
   return it;
 });
