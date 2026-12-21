@@ -226,7 +226,8 @@
         if (p > b.max) { box.classList.add("non"); box.innerHTML = `<div><b>Trop petit pour ${p}</b><span>${b.max} personnes maximum.</span></div>`; continue; }
         if (e.bloquees) { box.classList.add("non"); box.innerHTML = e.enOption === e.bloquees ? `<div><b>Option en cours sur ces dates</b><span>Un autre voyageur a posé une option. Écrivez-nous pour être prévenu si elle se libère.</span></div>` : `<div><b>Déjà réservé sur ces dates</b><span>Essayez d'autres dates, ou écrivez-nous.</span></div>`; continue; }
         libres++;
-        const minTxt = e.nuits < e.minNuits ? ` Normalement ${e.minNuits} nuits minimum sur cette période, demandez-nous quand même.` : "";
+        if (e.nuits < e.minNuits) { libres--; box.classList.add("non"); box.innerHTML = `<div><b>Minimum ${e.minNuits} nuits</b><span>Ce logement se loue à partir de ${e.minNuits} nuits sur ces dates. Pour un cas particulier, écrivez-nous.</span></div>`; continue; }
+        const minTxt = +b.nuitsSurDemande > 0 && e.nuits < +b.nuitsSurDemande ? ` Séjour de moins de ${b.nuitsSurDemande} nuits : accepté sur demande.` : "";
         box.innerHTML = `<div><b>${eur(e.total)} estimés</b><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""}, ${p} personne${p > 1 ? "s" : ""} · ${eur(e.moyenne)} la nuit · caution ${eur(b.caution)} en plus.${minTxt}</span></div><a class="btn btn-accent btn-sm" href="${url}">Choisir ces dates</a>`;
       }
       aide.textContent = libres ? "Estimation indicative : ouvrez une adresse pour préparer votre demande. Les hôtes confirmeront les disponibilités." : "Aucune propriété ne correspond à ces dates et à ce nombre de voyageurs. Essayez d’autres dates.";
@@ -251,7 +252,8 @@
     const box = $("#estim"); if (!box) return;
     const b = CFG.biens[BIEN], pers = personnes();
     const e = HM.estimer(b, selIn, selOut, pers, optionsChoisies());
-    const warn = $("#estim-warn"); warn.textContent = "";
+    const warn = $("#estim-warn"); warn.textContent = ""; warn.classList.remove("fort");
+    const envoi = document.querySelector('#form-demande [type="submit"]'); if (envoi) { envoi.disabled = false; envoi.title = ""; }
     if (pers > b.max) warn.textContent = `Le logement accueille ${b.max} personnes au maximum.`;
     if (!e) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>Sélectionnez vos dates dans le calendrier</span><span></span></div>`; $("#estim-total").textContent = "—"; $("#estim-sous").textContent = ""; return; }
     if (e.surDemande) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""} · ${fmtCourt(selIn)} → ${fmtCourt(selOut)}</span><span></span></div><div class="ligne"><span>Pour ces dates, le prix est établi sur demande${b.noteTarifs ? ". " + esc(b.noteTarifs) : ""}</span><span></span></div>${b.caution ? `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>` : ""}`; $("#estim-total").textContent = "Sur demande"; $("#estim-sous").textContent = "Envoyez votre demande, nous vous répondons avec un prix."; return; }
@@ -267,7 +269,8 @@
     $("#estim-total").textContent = eur(e.total);
     $("#estim-sous").textContent = `${e.tvaPct > 0 ? "TVA incluse · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
     if (e.bloquees) warn.textContent = e.enOption === e.bloquees ? "Un autre voyageur a posé une option sur ces dates. Écrivez-nous pour être prévenu si elle se libère." : "Ces dates comprennent des nuits indisponibles.";
-    else if (pers <= b.max && e.nuits < e.minNuits) warn.textContent = `Sur ces dates, nous louons à partir de ${e.minNuits} nuits. Écrivez-nous quand même, on regarde ce qui est possible.`;
+    else if (e.nuits < e.minNuits) { warn.classList.add("fort"); warn.textContent = `Séjour trop court : nous louons à partir de ${e.minNuits} nuits sur ces dates. Choisissez au moins ${e.minNuits} nuits pour envoyer une demande, ou écrivez-nous via le formulaire de contact pour un cas particulier.`; if (envoi) { envoi.disabled = true; envoi.title = `Minimum ${e.minNuits} nuits`; } }
+    else if (+b.nuitsSurDemande > 0 && e.nuits < +b.nuitsSurDemande) warn.textContent = `Séjour de ${e.nuits} nuits : accepté sur demande, selon le calendrier. Envoyez votre demande, nous vous confirmons rapidement.`;
   }
   ["#f-ad", "#f-enf"].forEach(s => { const el = $(s); if (el) el.addEventListener("input", estimer); });
 
@@ -410,6 +413,7 @@
       if (!validDate(selIn) || !validDate(selOut) || selIn < aujISO || !est || est.bloquees) {
         toast("Ces dates ne peuvent pas être demandées. Veuillez sélectionner un autre séjour."); return;
       }
+      if (est.nuits < est.minNuits) { toast(`Minimum ${est.minNuits} nuits sur ces dates. Pour un cas particulier, écrivez-nous via le formulaire de contact.`); return; }
       const sujet = `Demande de séjour – ${b.nom} – du ${selIn} au ${selOut}`;
       const corps = `Bonjour,
 

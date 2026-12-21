@@ -128,7 +128,8 @@
       "remiseLongue": {
         "nuits": 14,
         "pct": 5
-      }
+      },
+      "nuitsSurDemande": 12
     },
     "appartement": {
       "nom": "Maxine Resort Platja de Piles",
