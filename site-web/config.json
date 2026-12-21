@@ -108,6 +108,13 @@
           "debut": "2027-07-18",
           "fin": "2027-07-24",
           "note": "perso"
+        },
+        {
+          "debut": "2027-04-10",
+          "fin": "2027-04-16",
+          "note": "Option MR-261221-4MDQ",
+          "option": true,
+          "ref": "MR-261221-4MDQ"
         }
       ],
       "persInclus": 6,
