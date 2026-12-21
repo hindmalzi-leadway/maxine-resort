@@ -65,13 +65,7 @@
           "minNuits": 7
         }
       ],
-      "bloque": [
-        {
-          "debut": "2027-02-01",
-          "fin": "2027-02-07",
-          "note": "Test Blocage (MR-261221-2K0A)"
-        }
-      ],
+      "bloque": [],
       "persInclus": 6,
       "supplementPers": 35,
       "sousTitre": "Villa · Hauteurs d’Alicante",
