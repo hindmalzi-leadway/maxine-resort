@@ -32,9 +32,9 @@
         "nom": "Arrivée après 22h"
       },
       "departMatinal": {
-        "avant": "6h",
+        "avant": "7h",
         "prix": 20,
-        "nom": "Départ avant 6h du matin"
+        "nom": "Départ avant 7h"
       }
     }
   },
