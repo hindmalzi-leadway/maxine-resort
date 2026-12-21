@@ -62,6 +62,7 @@
   }
 
   /* ---------- application des réglages ---------- */
+  function annulTxt(k) { return `Annulation : remboursement intégral jusqu'à ${k.annulationJours} jours avant l'arrivée${+k.annulationPartielleJours > 0 ? `, ${k.annulationPartiellePct || 50} % jusqu'à ${k.annulationPartielleJours} jours avant, ensuite l'acompte reste acquis` : ''}.`; }
   function set(sel, txt) { $$(`[data-cfg="${sel}"]`).forEach(el => el.textContent = txt); }
   function appliquer(cfg) {
     CFG = cfg;
@@ -74,7 +75,7 @@
       const rg = $(`#reglement-liste`); if (rg && id === BIEN) { const lignes = String(b.reglement || "").split(/\n+/).map(t => t.trim()).filter(Boolean); rg.innerHTML = lignes.map(t => `<li>${esc(t)}</li>`).join(""); const secR = $("#reglement"); if (secR) secR.hidden = lignes.length === 0; }
     }
     set("arrivee-depart", `${k.arrivee} / ${k.depart}`); set("arrivee", k.arrivee); set("depart", k.depart); set("animaux", k.animaux || "Sur demande");
-    set("acompte", `${k.acomptePct} %`); set("solde", `${k.soldeJours} jours`); set("annulation", `${k.annulationJours} jours`); set("delai", c.delaiReponse || "rapidement");
+    set("acompte", `${k.acomptePct} %`); set("solde", `${k.soldeJours} jours`); set("annulation", annulTxt(k)); set("delai", c.delaiReponse || "rapidement");
     $$("[data-cfg='email']").forEach(el => { el.textContent = c.email; if (el.tagName === "A") el.href = "mailto:" + c.email; });
     const telB = $("#ct-tel-bloc"); if (telB && c.telephone) { telB.hidden = false; $("#ct-tel").textContent = c.telephone; $("#ct-tel").href = "tel:" + c.telephone.replace(/[^+\d]/g, ""); }
     const navTel = $("#nav-tel"); if (navTel) { if (c.telephone) { navTel.textContent = c.telephone; navTel.href = "tel:" + c.telephone.replace(/[^+\d]/g, ""); } else navTel.remove(); }
@@ -83,7 +84,7 @@
     const faq = $("#faq-conditions");
     if (faq && BIEN) {
       const b = B[BIEN];
-      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde est dû ${k.soldeJours} jours avant l'arrivée${b.caution ? `, et une caution de ${eur(b.caution)} vous est demandée puis restituée après l'état des lieux` : ""}. Annulation sans frais jusqu'à ${k.annulationJours} jours avant l'arrivée. Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
+      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde est dû ${k.soldeJours} jours avant l'arrivée${b.caution ? `, et une caution de ${eur(b.caution)} vous est demandée puis restituée après l'état des lieux` : ""}. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
     }
     if (BIEN) { tableauTarifs(); preselection(); initCalendrier(); dessinerOptions(); estimer(); }
     initFinder(); dessinerAvis();
