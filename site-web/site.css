@@ -368,3 +368,5 @@ footer.pied .credits{grid-column:1/-1;border-top:1px solid rgba(236,231,222,.12)
 
 /* cartes alignées : le titre de la villa tient sur deux lignes, on réserve la place des deux côtés */
 @media (min-width:861px){.adresse .entete h3{min-height:2.3em}}
+.legende-note{font-size:.78rem;line-height:1.5;color:var(--gris);margin:.6rem 0 0;max-width:46rem}
+.legende-note b{color:var(--accent);font-weight:500}
