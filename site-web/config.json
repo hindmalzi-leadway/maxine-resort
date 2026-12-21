@@ -106,6 +106,13 @@
           "debut": "2027-07-18",
           "fin": "2027-07-24",
           "note": "perso"
+        },
+        {
+          "debut": "2027-09-05",
+          "fin": "2027-09-11",
+          "note": "Option MR-261221-TJ9X",
+          "option": true,
+          "ref": "MR-261221-TJ9X"
         }
       ],
       "persInclus": 6,
