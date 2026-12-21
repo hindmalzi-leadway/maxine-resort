@@ -40,29 +40,64 @@
       "nom": "Maxine Resort Hacienda Alicante",
       "max": 8,
       "minNuits": 7,
-      "prixBase": 260,
+      "prixBase": 230,
       "caution": 800,
       "fraisMenage": 150,
       "periodes": [
         {
-          "nom": "Printemps",
-          "debut": "2027-04-01",
-          "fin": "2027-06-30",
-          "prix": 350,
+          "nom": "Noël et Nouvel an",
+          "debut": "2026-12-22",
+          "fin": "2027-01-02",
+          "prix": 250,
           "minNuits": 7
         },
         {
-          "nom": "Haute saison",
+          "nom": "Avril",
+          "debut": "2027-04-01",
+          "fin": "2027-04-30",
+          "prix": 250,
+          "minNuits": 7
+        },
+        {
+          "nom": "Mai",
+          "debut": "2027-05-01",
+          "fin": "2027-05-31",
+          "prix": 280,
+          "minNuits": 7
+        },
+        {
+          "nom": "Juin",
+          "debut": "2027-06-01",
+          "fin": "2027-06-30",
+          "prix": 300,
+          "minNuits": 7
+        },
+        {
+          "nom": "Juillet et août",
           "debut": "2027-07-01",
           "fin": "2027-08-31",
-          "prix": 491,
+          "prix": 380,
           "minNuits": 7
         },
         {
-          "nom": "Arrière-saison",
+          "nom": "Septembre",
           "debut": "2027-09-01",
+          "fin": "2027-09-30",
+          "prix": 300,
+          "minNuits": 7
+        },
+        {
+          "nom": "Octobre",
+          "debut": "2027-10-01",
           "fin": "2027-10-31",
-          "prix": 350,
+          "prix": 280,
+          "minNuits": 7
+        },
+        {
+          "nom": "Noël et Nouvel an",
+          "debut": "2027-12-22",
+          "fin": "2028-01-02",
+          "prix": 250,
           "minNuits": 7
         }
       ],
@@ -136,7 +171,7 @@
       "sousTitre": "Appartement · Platja de Piles",
       "options": [],
       "reglement": "Appartement non fumeur ; il est possible de fumer sur la terrasse.\nPas de fête ni de musique forte ; calme demandé entre 22h et 8h, la résidence est familiale.\nLe nombre de personnes indiqué dans la réservation ne peut pas être dépassé sans notre accord.\nPiscine de la résidence : règlement de la copropriété à respecter, enfants sous la surveillance d'un adulte.\nAnimaux uniquement sur demande et avec notre accord préalable.\nMerci de laisser l'appartement propre, la vaisselle faite et les poubelles triées au départ.\nToute casse ou dégradation est à signaler ; elle est retenue sur la caution si nécessaire.",
-      "noteTarifs": "En dehors de l'été, prix sur demande. Location au mois possible de septembre à fin juin.",
+      "noteTarifs": "En dehors de l'été, prix sur demande. Location au mois possible de septembre à fin juin : 950 € par mois, hors charges.",
       "contrat": "# Objet du contrat\nLe Bailleur loue au Preneur l'appartement meublé décrit ci-dessus, à titre de résidence saisonnière et temporaire (motif : vacances). Le présent contrat est régi par la loi espagnole sur les baux urbains (Ley de Arrendamientos Urbanos, LAU).\n[séjour]\n[prix]\n# Caution (dépôt de garantie)\nLe Preneur remet une caution remboursable de {caution} €, par virement reçu avant l'arrivée ou en espèces à l'arrivée.\n- Remboursement : la caution est intégralement restituée au Preneur dans un délai maximum de 10 jours après la fin de la location, sous réserve qu'aucun dégât ne soit constaté lors de l'état des lieux de sortie et que l'appartement soit rendu dans un état d'usage normal.\n- Déductions : en cas de dégradation, de casse ou de perte de matériel, les frais de réparation ou de remplacement sont déduits de la caution sur présentation de justificatifs (factures ou devis).\n# Obligations du Preneur\n- Capacité : l'appartement ne peut être occupé par plus de {capacite} personnes.\n- Entretien : le Preneur s'engage à maintenir l'appartement en bon état. Les ordures ménagères doivent être évacuées régulièrement.\n- Tranquillité : le Preneur s'engage à respecter le calme du quartier et de la résidence, particulièrement entre 22 h et 8 h. Les fêtes sont strictement interdites.\n# Sécurité de la piscine et responsabilité\nLa résidence dispose d'une piscine commune.\n- Surveillance : la piscine n'est pas surveillée. Son utilisation est placée sous l'entière et seule responsabilité du Preneur.\n- Enfants : les enfants doivent être sous la surveillance constante d'un adulte.\n- Décharge : le Preneur décharge le Bailleur de toute responsabilité en cas d'accident lié à l'utilisation de la piscine ou des parties communes.\n# Électricité\nL'électricité est incluse dans le prix, dans la limite d'une consommation raisonnable.\n- Abus : en cas d'abus manifeste (consommation supérieure de plus de 20 % à la moyenne habituelle), le Bailleur se réserve le droit de déduire le surplus de la caution sur présentation de la facture.\n# Maintenance et aléas\nLe Bailleur garantit que les équipements sont en bon état de fonctionnement. Toutefois, il ne peut être tenu responsable des coupures d'eau ou d'électricité décidées par les services publics ou la municipalité.\n# Obligations légales\nConformément à la législation espagnole, le Preneur fournit à l'arrivée la copie des passeports ou cartes d'identité de tous les occupants majeurs.\n# Règlement intérieur\n- Nuisances : fêtes interdites, silence exigé entre 22 h et 8 h (loi espagnole sur le bruit).\n- Animaux et tabac : animaux interdits, tabac uniquement à l'extérieur.\n- Ordures : le Preneur dépose ses poubelles dans les conteneurs prévus à cet effet avant son départ.\n# Annulation et litiges\n- Annulation : en cas d'annulation à moins de 120 jours de l'arrivée, l'acompte reste acquis au Bailleur.\n- Litiges : tout litige relève des tribunaux de Gandia (Espagne).\n# Sécurité et assurances\n- Assurance : le Preneur déclare être couvert par une assurance responsabilité civile vacances.\n- Vol : le Preneur est responsable de la bonne fermeture de l'appartement. Le Bailleur n'est pas responsable du vol de biens personnels.\n- Clés : toute perte de clé ou de télécommande donne lieu à une retenue forfaitaire de 100 €.\n- Occupation : en cas de dépassement du nombre d'occupants prévu, une somme forfaitaire de 30 € par personne et par nuit est retenue sur la caution."
     }
   },
