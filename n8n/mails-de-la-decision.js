@@ -201,7 +201,7 @@ function contratPDF(c) {
   bail.push({ t: 'ci-après « le Bailleur »', f: 'I', size: 9.4, color: C_GRIS });
   const pren = [{ t: c.client.nom, f: 'B', size: 11, lead: 16 }];
   coupe([c.client.email, c.client.tel].filter(Boolean).join(' · '), 'R', 9.6, bw - 28).forEach(t => pren.push({ t, size: 9.6, color: C_GRIS, lead: 15 }));
-  pren.push({ vide: true, lib: 'Passeport n°' }, { vide: true, lib: 'Domicile habituel' }, { vide: true, lib: '' });
+  pren.push({ vide: true, lib: 'Passeport / carte d\'identité n°' }, { vide: true, lib: 'Domicile habituel' }, { vide: true, lib: '' });
   pren.push({ t: 'ci-après « le Preneur »', f: 'I', size: 9.4, color: C_GRIS });
   const hb = 150;
   boite(M, bw, 'LE BAILLEUR', bail, hb);
@@ -215,7 +215,23 @@ function contratPDF(c) {
     para(`Le séjour est strictement limité à la période suivante, pour **${c.personnes} voyageur${c.personnes > 1 ? 's' : ''}**${c.detailVoyageurs ? ` (${c.detailVoyageurs})` : ''} :`);
     para(`**Entrée :** ${datePdf(c.arrivee)}, ${c.arriveeTxt}`, { indent: 14, puce: true, apres: 2 });
     para(`**Sortie :** ${datePdf(c.depart)}, ${c.departTxt}`, { indent: 14, puce: true, apres: 2 });
-    para(`Durée totale : **${c.nuits} nuit${c.nuits > 1 ? 's' : ''}**`, { indent: 14, apres: 4 });
+    para(`Durée totale : **${c.nuits} nuit${c.nuits > 1 ? 's' : ''}**`, { indent: 14, apres: 8 });
+    /* Liste des occupants : une ligne par voyageur, le Preneur signe pour tous */
+    const nbo = Math.max(1, Math.min(16, c.personnes || 1));
+    place(70 + nbo * 22);
+    para(`Le logement sera occupé uniquement par les personnes ci-dessous. Le Preneur signe le présent contrat pour l'ensemble des occupants, dont il se porte garant.`, { apres: 6 });
+    const cx = [M, M + 22, M + L * 0.50, M + L * 0.67];
+    doc.text(cx[1], y - 9, 'NOM ET PRÉNOM', 'HB', 6.6, C_OR, 1.2);
+    doc.text(cx[2], y - 9, 'NÉ(E) LE', 'HB', 6.6, C_OR, 1.2);
+    doc.text(cx[3], y - 9, 'N° DE PIÈCE D\'IDENTITÉ', 'HB', 6.6, C_OR, 1.2);
+    y -= 14;
+    for (let i = 0; i < nbo; i++) {
+      y -= 22;
+      doc.text(cx[0] + 2, y + 3, `${i + 1}.`, 'H', 8.4, C_GRIS);
+      if (i === 0 && c.client.nom) doc.text(cx[1], y + 3, c.client.nom, 'R', 10, C_ENCRE);
+      [[cx[1], cx[2] - 12], [cx[2], cx[3] - 12], [cx[3], M + L]].forEach(([a, b]) => doc.line(a, y, b, y, 0.5, '#B9B2A4', '1 2'));
+    }
+    y -= 14;
   };
   const prix = () => {
     titreArticle(++n, 'Conditions financières');

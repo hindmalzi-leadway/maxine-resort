@@ -154,6 +154,8 @@ if (action === 'enregistrer' && statut === 'a_verifier') {
     if (n.total != null && n.total !== baseTotal) nAd.total = n.total;
     if (n.acompte != null) nAd.acompte = n.acompte;
     if (n.caution != null) nAd.caution = n.caution;
+    const np = parseInt(String(q.personnes || '').trim(), 10);
+    if (np > 0 && np <= 30 && np !== +row.personnes) nAd.personnes = np;
     if (txt(q.conditions)) nAd.conditions = txt(q.conditions);
     if (txt(q.message)) nAd.message = txt(q.message);
     nAd.version = ((d.adaptation && d.adaptation.version) || 1) + 1;
@@ -178,6 +180,7 @@ if (ad) {
   row.total = t; row.acompte = a;
   if (t > 0 && a > 0) d.conditions.acomptePct = Math.round(a / t * 100);
   if (ad.caution != null) d.caution = +ad.caution;
+  if (ad.personnes) { row.personnes = ad.personnes; d.personnes = ad.personnes; delete d.adultes; delete d.enfants; }
 }
 const cond = d.conditions || {}, est = d.estimation || {};
 const total = +row.total || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte);
@@ -203,6 +206,7 @@ const resumeAdaptation = () => {
   if (ad.total != null) l.push(`Total du séjour : <b>${eur(total)}</b>`);
   if (ad.acompte != null || ad.total != null) l.push(`Acompte : <b>${eur(acompte)}</b>`);
   if (ad.caution != null) l.push(`Caution : <b>${eur(d.caution)}</b>`);
+  if (ad.personnes) l.push(`Voyageurs : <b>${esc(ad.personnes)}</b> (le contrat a une ligne par voyageur)`);
   if (ad.conditions) l.push(`Conditions particulières ajoutées au contrat :<br><i>${esc(ad.conditions).replace(/\n/g, '<br>')}</i>`);
   if (ad.message) l.push(`Mot pour le client :<br><i>${esc(ad.message).replace(/\n/g, '<br>')}</i>`);
   return l.length ? bloc(l.map(x => `<p style="${P};margin:0 0 8px;font-size:15px">${x}</p>`).join(''), 'Vos adaptations') : '';
@@ -283,6 +287,7 @@ if (action === 'accepter') {
 <form method="get" action="${esc(base)}"><input type="hidden" name="ref" value="${esc(row.ref)}"><input type="hidden" name="j" value="${esc(row.jeton)}"><input type="hidden" name="a" value="enregistrer">
 ${champ('total', 'Total du séjour (€)', total > 0 ? total : '', estO.surDemande ? 'Prix « sur demande » : indiquez le prix convenu, TVA comprise.' : `Prix calculé par le site : ${eur(totalSite)}, TVA comprise. Changez-le pour une remise ou un prix convenu.`)}
 ${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total (actuellement ${eur(acompte)}).`, acompte > 0 ? String(acompte) : '')}
+${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.')}
 ${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Remise à l\'arrivée, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
 ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
