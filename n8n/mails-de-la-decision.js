@@ -249,7 +249,7 @@ function contratPDF(c) {
     }
     if (c.caution > 0) ligneMontant('Caution (restituée après le séjour, voir article suivant)', eurPdf(c.caution), { sansFilet: true });
     y -= 10;
-    para(`La réservation devient ferme à réception de l'acompte. Le solde est réglé par virement reçu au plus tard ${c.soldeJours ? `${c.soldeJours} jours avant l'arrivée` : 'avant l\'arrivée'}${c.soldeLimite ? ` (le ${fLong(c.soldeLimite)})` : ''}, ou en espèces remises à l'arrivée.`);
+    para(`La réservation devient ferme à réception de l'acompte. Le solde${c.caution > 0 ? ' et la caution sont réglés ensemble' : ' est réglé'} par virement reçu au plus tard ${c.soldeJours ? `${c.soldeJours} jours avant l'arrivée` : 'avant l\'arrivée'}${c.soldeLimite ? ` (le ${fLong(c.soldeLimite)})` : ''}.`);
     if (c.iban) {
       const lignes = [['Titulaire', c.titulaire], ['IBAN', c.iban.replace(/(.{4})/g, '$1 ').trim()], c.bic ? ['BIC', c.bic] : null, ['Communication', c.communication]].filter(Boolean);
       const h = 22 + lignes.length * 15 + 8;

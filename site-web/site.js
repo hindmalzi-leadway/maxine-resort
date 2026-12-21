@@ -85,7 +85,7 @@
     const faq = $("#faq-conditions");
     if (faq && BIEN) {
       const b = B[BIEN];
-      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde est dû ${k.soldeJours} jours avant l'arrivée${b.caution ? `, et une caution de ${eur(b.caution)} vous est demandée puis restituée après l'état des lieux` : ""}. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
+      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde${b.caution ? `, avec la caution de ${eur(b.caution)} (restituée après l'état des lieux),` : ""} se règle par virement ${k.soldeJours} jours avant l'arrivée. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
     }
     if (BIEN) { tableauTarifs(); preselection(); initCalendrier(); dessinerOptions(); estimer(); }
     initFinder(); dessinerAvis();
@@ -103,7 +103,7 @@
     const r = $("#tarifs-regles"); if (r) r.innerHTML = `
       <div><b>*Prix pour ${esc(b.persInclus)} personnes</b>Au-delà, comptez ${eur(b.supplementPers)} par personne et par nuit, jusqu'à ${esc(b.max)} personnes.</div>
       ${b.remiseLongue && +b.remiseLongue.pct > 0 && +b.remiseLongue.nuits > 0 ? `<div><b>Séjour long</b>${esc(b.remiseLongue.pct)} % de remise sur la location dès ${esc(b.remiseLongue.nuits)} nuits (deux semaines), calculée automatiquement.</div>` : ""}
-      <div><b>Caution</b>${b.caution ? eur(b.caution) + ", bloquée à l'arrivée et restituée après l'état des lieux." : "Aucune caution demandée."}</div>
+      <div><b>Caution</b>${b.caution ? eur(b.caution) + ", versée avec le solde et restituée après l'état des lieux." : "Aucune caution demandée."}</div>
       <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l'arrivée.</div>
       <div><b>Horaires</b>Arrivée ${esc(CFG.conditions.arrivee)}, départ ${esc(CFG.conditions.depart)}. ${esc(listeSupplements(b).join(" "))}</div>${b.fraisMenage > 0 ? `<div><b>Ménage</b>Ménage de fin de séjour : ${eur(b.fraisMenage)} par séjour, ajouté à l'estimation.</div>` : ""}${b.noteTarifs ? `<div><b>Bon à savoir</b>${esc(b.noteTarifs)}</div>` : ""}`;
   }
@@ -264,7 +264,7 @@
     (e.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
     if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(e.menage)}</span></div>`;
     if (e.tvaPct > 0) lignes += `<div class="ligne detail"><span>Hors TVA</span><span>${eur(e.horsTva)}</span></div><div class="ligne detail"><span>TVA espagnole ${e.tvaPct} %</span><span>${eur(e.tva)}</span></div>`;
-    if (b.caution) lignes += `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
+    if (b.caution) lignes += `<div class="ligne"><span>Caution, versée avec le solde et restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
     $("#estim-sous").textContent = `${e.tvaPct > 0 ? "TVA incluse · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;

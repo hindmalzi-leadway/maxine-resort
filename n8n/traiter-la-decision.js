@@ -67,7 +67,7 @@ function recapSejour(d, row, opts) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">à l'arrivée, restituée après l'état des lieux</span>`, eur(caution));
+    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, restituée après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
@@ -75,7 +75,7 @@ function recapSejour(d, row, opts) {
 function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
-  return p(`<b>Le solde de ${eur(solde)}</b> se règle au choix : par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}, ou en espèces, remis à l'arrivée${pm && pm.surPlace ? ` (${esc(pm.surPlace)})` : ''}.${caution > 0 ? ` La caution de <b>${eur(caution)}</b> est remise à l'arrivée, par virement reçu avant ou en espèces, et restituée après l'état des lieux.` : ''}${cond.annulationJours ? ` Annulation sans frais jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
+  return p(`<b>Le solde de ${eur(solde)}</b>${caution > 0 ? ` et <b>la caution de ${eur(caution)}</b>` : ''} se règle${caution > 0 ? 'nt ensemble' : ''} par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}.${caution > 0 ? ' La caution vous est restituée après l\'état des lieux de sortie.' : ''}${cond.annulationJours ? ` Annulation : remboursement intégral jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant, ensuite l'acompte reste acquis` : ''}.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
 }
 /* Données du contrat, assemblées au moment où le propriétaire accepte la demande */
 function donneesContrat(row, d, pm, cfg, communication) {
@@ -289,7 +289,7 @@ if (action === 'accepter') {
 ${champ('total', 'Total du séjour (€)', total > 0 ? total : '', estO.surDemande ? 'Prix « sur demande » : indiquez le prix convenu, TVA comprise.' : `Prix calculé par le site : ${eur(totalSite)}, TVA comprise. Changez-le pour une remise ou un prix convenu.`)}
 ${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total (actuellement ${eur(acompte)}).`, acompte > 0 ? String(acompte) : '')}
 ${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.')}
-${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Remise à l\'arrivée, rendue après l\'état des lieux.')}
+${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Versée avec le solde, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
 ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
 <button type="submit" style="width:100%;padding:15px;border:0;background:#C8A868;color:#141618;font-family:${SANS};font-size:14px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Enregistrer et revoir le contrat</button></form>
@@ -326,7 +326,7 @@ ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || 
   mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Séjour confirmé – ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Séjour confirmé · ${esc(nom)}`, sujet: 'Séjour confirmé', pied: 'Mail automatique du site. ', corps:
     p(`L'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''} de <b>${esc(nom)}</b> est marqué comme reçu. Le client vient de recevoir sa confirmation avec le détail des coûts${bloque ? `, et les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont bloquées sur le site` : ''}.`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Le séjour')
-    + (total > 0 ? p(`Reste à recevoir : <b>${eur(solde)}</b> (virement avant l'arrivée ou espèces à l'arrivée)${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)} à l'arrivée` : ''}.`) : '') }) });
+    + (total > 0 ? p(`Reste à recevoir : <b>${eur(solde)}</b>${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)}` : ''}, par virement avant l'arrivée.`) : '') }) });
   html = page('Séjour confirmé', `${esc(nom)} vient de recevoir sa confirmation avec le détail des coûts${bloque ? `, et les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont bloquées sur le site` : ''}. Vous recevez aussi un récapitulatif.`, true);
 } else {
   return ko('Action inconnue', 'Ce lien est incomplet. Utilisez les boutons du mail.');

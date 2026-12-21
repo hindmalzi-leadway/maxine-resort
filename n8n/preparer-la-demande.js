@@ -67,7 +67,7 @@ function recapSejour(d, row, opts) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">à l'arrivée, restituée après l'état des lieux</span>`, eur(caution));
+    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, restituée après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
@@ -75,7 +75,7 @@ function recapSejour(d, row, opts) {
 function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
-  return p(`<b>Le solde de ${eur(solde)}</b> se règle au choix : par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}, ou en espèces, remis à l'arrivée${pm && pm.surPlace ? ` (${esc(pm.surPlace)})` : ''}.${caution > 0 ? ` La caution de <b>${eur(caution)}</b> est remise à l'arrivée, par virement reçu avant ou en espèces, et restituée après l'état des lieux.` : ''}${cond.annulationJours ? ` Annulation sans frais jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
+  return p(`<b>Le solde de ${eur(solde)}</b>${caution > 0 ? ` et <b>la caution de ${eur(caution)}</b>` : ''} se règle${caution > 0 ? 'nt ensemble' : ''} par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}.${caution > 0 ? ' La caution vous est restituée après l\'état des lieux de sortie.' : ''}${cond.annulationJours ? ` Annulation : remboursement intégral jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant, ensuite l'acompte reste acquis` : ''}.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
 }
 const w = $('Demande du site').first().json;
 const b = w.body || {};
