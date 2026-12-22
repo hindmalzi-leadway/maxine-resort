@@ -115,6 +115,13 @@
           "note": "Option MR-261221-4MDQ",
           "option": true,
           "ref": "MR-261221-4MDQ"
+        },
+        {
+          "debut": "2027-01-05",
+          "fin": "2027-01-28",
+          "note": "Option MR-261222-N5HE",
+          "option": true,
+          "ref": "MR-261222-N5HE"
         }
       ],
       "persInclus": 6,
