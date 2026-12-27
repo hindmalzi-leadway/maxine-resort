@@ -159,7 +159,7 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>Remboursement intégral si annulation jusqu'à X jours avant<input type="number" id="k-annul" min="0"></label>
         <label>Remboursement partiel jusqu'à X jours avant (0 = aucun)<input type="number" id="k-annul2" min="0"></label>
         <label>Remboursement partiel (%)<input type="number" id="k-annul2pct" min="0" max="100"></label>
-        <label>TVA incluse dans les prix affichés (%, Espagne : 10)<input type="number" id="k-tva" min="0" max="30" step="0.1"></label>
+        <label>TVA ajoutée aux prix saisis (%, Espagne : 10)<input type="number" id="k-tva" min="0" max="30" step="0.1"></label>
         <label>Heures d'arrivée<input type="text" id="k-arrivee" placeholder="16h – 22h"></label>
         <label>Départ<input type="text" id="k-depart" placeholder="avant 10h"></label>
         <label>Animaux<input type="text" id="k-animaux" placeholder="Sur demande"></label>
@@ -169,9 +169,9 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
       <p class="aide">Proposés en option dans le formulaire de demande et ajoutés à l'estimation. Mettez 0 pour ne pas proposer l'option.</p>
       <div class="grille">
         <label>Arrivée tardive : après<input type="text" id="k-tard-h" placeholder="22h"></label>
-        <label>Supplément arrivée tardive (€ / séjour)<input type="number" id="k-tard-prix" min="0"></label>
+        <label>Supplément arrivée tardive (€ hors TVA / séjour)<input type="number" id="k-tard-prix" min="0"></label>
         <label>Départ matinal : avant<input type="text" id="k-matin-h" placeholder="6h"></label>
-        <label>Supplément départ matinal (€ / séjour)<input type="number" id="k-matin-prix" min="0"></label>
+        <label>Supplément départ matinal (€ hors TVA / séjour)<input type="number" id="k-matin-prix" min="0"></label>
       </div>
       <label style="margin-top:1rem">Phrase complémentaire (facultatif, ajoutée à la FAQ)<textarea id="k-texte" placeholder="Taxe de séjour et ménage inclus…"></textarea></label>
     </div>
@@ -450,11 +450,11 @@ function rendreBien(id){
       <label>Capacité (personnes)<input class="f-max" type="number" min="1" value="${b.max}"></label>
       <label>Séjour minimum par défaut (nuits)<input class="f-min" type="number" min="1" value="${b.minNuits}"></label>
       <label>« Sur demande » en dessous de (nuits, 0 = non)<input class="f-surdem" type="number" min="0" value="${b.nuitsSurDemande||0}"></label>
-      <label>Prix par nuit hors périodes (€, 0 = sur demande)<input class="f-base" type="number" min="0" value="${b.prixBase}"></label>
+      <label>Prix par nuit hors périodes (€ hors TVA, 0 = sur demande)<input class="f-base" type="number" min="0" value="${b.prixBase}"></label>
       <label>Personnes incluses dans le prix<input class="f-pers" type="number" min="1" value="${b.persInclus||b.max}"></label>
-      <label>Supplément par personne en plus (€ / nuit)<input class="f-supp" type="number" min="0" value="${b.supplementPers||0}"></label>
+      <label>Supplément par personne en plus (€ hors TVA / nuit)<input class="f-supp" type="number" min="0" value="${b.supplementPers||0}"></label>
       <label>Caution (€, 0 = aucune)<input class="f-caution" type="number" min="0" value="${b.caution||0}"></label>
-      <label>Frais de ménage par séjour (€, 0 = inclus dans le prix)<input class="f-menage" type="number" min="0" value="${b.fraisMenage||0}"></label>
+      <label>Frais de ménage par séjour (€ hors TVA, 0 = inclus dans le prix)<input class="f-menage" type="number" min="0" value="${b.fraisMenage||0}"></label>
       <label>Remise séjour long : à partir de combien de nuits (0 = pas de remise)<input class="f-remise-nuits" type="number" min="0" value="${(b.remiseLongue||{}).nuits||0}"></label>
       <label>Remise séjour long (% sur la location)<input class="f-remise-pct" type="number" min="0" max="50" step="0.5" value="${(b.remiseLongue||{}).pct||0}"></label>
     </div>
@@ -479,15 +479,15 @@ function rendreBien(id){
   <div class="carte">
     <h3>Options payantes</h3>
     <p class="aide">Par exemple le chauffage de la piscine en hiver. Les voyageurs les cochent dans le formulaire de demande, le montant s'ajoute à l'estimation.</p>
-    <table class="t-options"><thead><tr><th>Option</th><th>Prix (€)</th><th>Par</th><th>Précision affichée</th><th></th></tr></thead><tbody>
+    <table class="t-options"><thead><tr><th>Option</th><th>Prix (€ hors TVA)</th><th>Par</th><th>Précision affichée</th><th></th></tr></thead><tbody>
       ${(b.options||[]).map(o => ligneOption(o)).join("")}
     </tbody></table>
     <div style="margin-top:.8rem"><button class="btn btn-ghost btn-sm aj-option" type="button">+ Ajouter une option</button></div>
   </div>
   <div class="carte">
     <h3>Périodes tarifaires</h3>
-    <p class="aide">Comme sur Airbnb : chaque période a son prix par nuit (pour le nombre de personnes incluses ci-dessus) et, si besoin, son séjour minimum. Les nuits hors période sont au prix de base. Si deux périodes se chevauchent, la première de la liste l'emporte.</p>
-    <table class="t-periodes"><thead><tr><th>Nom</th><th>Du</th><th>Au (inclus)</th><th>€ / nuit</th><th>Min. nuits</th><th></th></tr></thead><tbody></tbody></table>
+    <p class="aide">Tapez vos prix <b>hors TVA</b> : le site ajoute la TVA et affiche partout le prix TVA comprise (380 € devient 418 €). Comme sur Airbnb : chaque période a son prix par nuit (pour le nombre de personnes incluses ci-dessus) et, si besoin, son séjour minimum. Les nuits hors période sont au prix de base. Si deux périodes se chevauchent, la première de la liste l'emporte.</p>
+    <table class="t-periodes"><thead><tr><th>Nom</th><th>Du</th><th>Au (inclus)</th><th>€ hors TVA / nuit</th><th>Min. nuits</th><th></th></tr></thead><tbody></tbody></table>
     <div style="margin-top:.8rem"><button class="btn btn-ghost btn-sm aj-periode" type="button">+ Ajouter une période</button></div>
   </div>
   <div class="carte">

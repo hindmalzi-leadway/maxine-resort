@@ -520,5 +520,4 @@ footer.pied .brand-logo { width:207px; height:54px; max-width:100%; object-fit:c
   .tarifs td:nth-child(3){grid-area:3/1;font-size:.85rem;color:var(--gris)}
   .tarifs td:nth-child(3)::before{content:'Minimum '}
   .tarifs td:nth-child(4){grid-area:1/2/4/3;align-self:center}
-  .tarifs td b.ht::after{content:' HT*';font-family:var(--sans,inherit);font-size:.7rem;color:var(--gris)}
 }

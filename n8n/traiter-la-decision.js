@@ -1,6 +1,6 @@
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
-const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/(^| )1 (?=[a-zéû])/, '$11er '); };
 /* Charte du site : charbon #141618, doré #C8A868, sable #F6F2EA. Mise en page en tableaux pour Gmail / Outlook / Apple Mail. */
 const SERIF = "Georgia,'Times New Roman',serif", SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 const P = 'margin:0 0 16px;font-family:' + SERIF + ';font-size:16px;line-height:1.65;color:#2a2c2e';
@@ -35,11 +35,22 @@ const td = 'padding:7px 10px 7px 0;border-bottom:1px solid #E8E2D6;vertical-alig
 const tdL = td + ';color:#7a7368;width:34%;white-space:nowrap';
 const tdR = td + ';text-align:right;white-space:nowrap';
 /* Récapitulatif du séjour : qui, quand, combien, et le détail des coûts (d = données envoyées par le site, row = ligne enregistrée) */
+/* Vue « TVA comprise » d'une estimation calculée hors TVA : lignes arrondies à l'euro, dont la somme égale le total. */
+const vueTTC = (e, total) => {
+  const pct = +e.tvaPct || 0;
+  if (!(pct > 0)) return e;
+  const f = 1 + pct / 100, r = n => Math.round((+n || 0) * f), u = n => Math.round((+n || 0) * f * 100) / 100;
+  const v = Object.assign({}, e, { sejour: r(e.sejour), supplement: r(e.supplement), remise: r(e.remise), menage: r(e.menage), prixConvenu: r(e.prixConvenu), ajustement: r(e.ajustement),
+    extras: (e.extras || []).map(x => Object.assign({}, x, { montant: r(x.montant), prix: u(x.prix) })) });
+  const ecart = Math.round(+total || 0) - (v.sejour + v.supplement - v.remise + v.menage + v.prixConvenu + v.ajustement + v.extras.reduce((a, x) => a + x.montant, 0));
+  if (e.ajustement) v.ajustement += ecart; else if (e.prixConvenu) v.prixConvenu += ecart; else if (v.remise) v.remise -= ecart; else if (v.supplement) v.supplement += ecart; else v.sejour += ecart;
+  return v;
+};
 function recapSejour(d, row, opts) {
   opts = opts || {};
   const est = d.estimation || {}, cond = d.conditions || {};
   const total = +(row.total != null ? row.total : est.total) || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
-  const nuits = +est.nuits || 0;
+  const nuits = +est.nuits || 0, vue = vueTTC(est, total);
   let h = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
   const ligne = (a, b) => `<tr><td style="${tdL}">${a}</td><td style="${td}">${b}</td></tr>`;
   h += ligne('Logement', `<b>${esc(row.bienNom)}</b>`);
@@ -54,15 +65,15 @@ function recapSejour(d, row, opts) {
   } else if (total > 0) {
     h += `<p style="margin:22px 0 10px;font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#A98B55">Détail des coûts</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
     const l = (a, b, gras) => `<tr><td style="${td}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + a + '</b>' : a}</td><td style="${tdR}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + b + '</b>' : b}</td></tr>`;
-    if (est.sejour > 0) h += l(`Séjour${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, eur(est.sejour));
-    if (est.supplement > 0) h += l(`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, eur(est.supplement));
-    if (est.remise > 0) h += l(`Remise séjour long <span style="color:#7a7368;font-size:13px">(${esc(est.remisePct)} % dès ${esc(est.remiseNuits || 14)} nuits)</span>`, '− ' + eur(est.remise));
-    (est.extras || []).forEach(x => { if (x && x.montant > 0) h += l(`Option choisie : ${esc(x.nom)}${x.prix && x.unite ? ` <span style="color:#7a7368;font-size:13px">(${esc(x.prix)} €/${esc(x.unite)}, en supplément)</span>` : ''}`, eur(x.montant)); });
-    if (est.menage > 0) h += l('Ménage de fin de séjour', eur(est.menage));
-    if (est.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(est.prixConvenu));
-    if (est.ajustement) h += l(`Ajustement convenu${est.ajustement < 0 ? ' (remise)' : ''}`, (est.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(est.ajustement)));
-    if (est.tvaPct > 0) { h += l('<b>Total hors TVA</b>', `<b>${eur(est.horsTva)}</b>`); h += l(`+ TVA espagnole ${esc(est.tvaPct)} %`, eur(est.tva)); }
+    if (vue.sejour > 0) h += l(`Séjour${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, eur(vue.sejour));
+    if (vue.supplement > 0) h += l(`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, eur(vue.supplement));
+    if (vue.remise > 0) h += l(`Remise séjour long <span style="color:#7a7368;font-size:13px">(${esc(est.remisePct)} % dès ${esc(est.remiseNuits || 14)} nuits)</span>`, '− ' + eur(vue.remise));
+    (vue.extras || []).forEach(x => { if (x && x.montant > 0) h += l(`Option choisie : ${esc(x.nom)}${x.prix && x.unite ? ` <span style="color:#7a7368;font-size:13px">(${esc(x.prix)} €/${esc(x.unite)}, en supplément)</span>` : ''}`, eur(x.montant)); });
+    if (vue.menage > 0) h += l('Ménage de fin de séjour', eur(vue.menage));
+    if (vue.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(vue.prixConvenu));
+    if (vue.ajustement) h += l(`Ajustement convenu${vue.ajustement < 0 ? ' (remise)' : ''}`, (vue.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(vue.ajustement)));
     h += l(est.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eur(total), true);
+    if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA espagnole ${esc(est.tvaPct)} %</span>`, `<span style="color:#7a7368;font-size:13px">${eur(est.tva)}</span>`);
     if (acompte > 0) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
@@ -86,13 +97,14 @@ function donneesContrat(row, d, pm, cfg, communication) {
   const total = +row.total || 0, acompte = +row.acompte || 0;
   const lignes = [];
   const nuits = +est.nuits || 0;
-  if (est.sejour > 0) lignes.push([`Location${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, est.sejour]);
-  if (est.supplement > 0) lignes.push([`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, est.supplement]);
-  if (est.remise > 0) lignes.push([`Remise séjour long (${est.remisePct} % dès ${est.remiseNuits || 14} nuits)`, -est.remise]);
-  (est.extras || []).forEach(x => { if (x && x.montant > 0) lignes.push([`Option : ${x.nom}`, x.montant, x.prix && x.unite ? `${x.prix} €/${x.unite}` : '']); });
-  if (est.menage > 0) lignes.push(['Frais de ménage de fin de séjour', est.menage]);
-  if (est.prixConvenu > 0) lignes.push(['Prix convenu pour le séjour', est.prixConvenu]);
-  if (est.ajustement) lignes.push([est.ajustement < 0 ? 'Remise convenue' : 'Ajustement convenu', est.ajustement]);
+  const vue = vueTTC(est, total);
+  if (vue.sejour > 0) lignes.push([`Location${nuits ? ` (${nuits} nuit${nuits > 1 ? 's' : ''})` : ''}`, vue.sejour]);
+  if (vue.supplement > 0) lignes.push([`Supplément voyageurs${est.extraPers ? ` (${est.extraPers} pers. en plus)` : ''}`, vue.supplement]);
+  if (vue.remise > 0) lignes.push([`Remise séjour long (${est.remisePct} % dès ${est.remiseNuits || 14} nuits)`, -vue.remise]);
+  (vue.extras || []).forEach(x => { if (x && x.montant > 0) lignes.push([`Option : ${x.nom}`, x.montant, x.prix && x.unite ? `${x.prix} €/${x.unite}` : '']); });
+  if (vue.menage > 0) lignes.push(['Frais de ménage de fin de séjour', vue.menage]);
+  if (vue.prixConvenu > 0) lignes.push(['Prix convenu pour le séjour', vue.prixConvenu]);
+  if (vue.ajustement) lignes.push([vue.ajustement < 0 ? 'Remise convenue' : 'Ajustement convenu', vue.ajustement]);
   const soldeJours = +cond.soldeJours || 0;
   let soldeLimite = '';
   if (soldeJours && /^\d{4}-\d{2}-\d{2}$/.test(row.arrivee || '')) { const t = new Date(row.arrivee + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - soldeJours); soldeLimite = t.toISOString().slice(0, 10); }
@@ -172,7 +184,7 @@ if (ad) {
   let t = base;
   if (ad.total != null && +ad.total !== base) {
     t = +ad.total;
-    /* Le total saisi est TVA comprise ; les lignes du détail sont hors TVA : l'ajustement est donc calculé hors TVA. */
+    /* Le total saisi est TVA comprise ; l'estimation est stockée hors TVA (affichée TVA comprise par vueTTC) : l'ajustement est donc calculé hors TVA. */
     const htNouveau = pctT > 0 ? Math.round(t / (1 + pctT / 100) * 100) / 100 : t;
     const htAncien = pctT > 0 ? (+e.horsTva > 0 ? +e.horsTva : Math.round(base / (1 + pctT / 100) * 100) / 100) : base;
     if (e.surDemande || !(base > 0)) { e.surDemande = false; e.prixConvenu = htNouveau; } else e.ajustement = Math.round((htNouveau - htAncien) * 100) / 100;

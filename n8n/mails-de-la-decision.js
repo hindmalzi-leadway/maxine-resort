@@ -1,4 +1,4 @@
-const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/(^| )1 (?=[a-zéû])/, '$11er '); };
 let PDF_W = null, LOGO_JPG = null, LOGO_DIM = null;
 /* ---------- Mini moteur PDF (polices standard Times / Helvetica, WinAnsi) ---------- */
 const PDF_FONTS = { R: ['F1', 'Times-Roman'], B: ['F2', 'Times-Bold'], I: ['F3', 'Times-Italic'], H: ['F4', 'Helvetica'], HB: ['F5', 'Helvetica-Bold'] };
@@ -239,10 +239,10 @@ function contratPDF(c) {
     place(40 + (c.lignes.length + 5) * 19);
     para(`Le prix total de la location est fixé à **${eurPdf(c.total)}** toutes taxes comprises, détaillé comme suit :`, { apres: 6 });
     c.lignes.forEach(l => ligneMontant(l[0], eurPdf(l[1]), { note: l[2] }));
-    if (c.tvaPct > 0) { ligneMontant('Total hors TVA', eurPdf(c.horsTva), { gras: true }); ligneMontant(`TVA espagnole ${c.tvaPct} %`, eurPdf(c.tvaMontant)); }
-    else if (c.tva) ligneMontant(c.tva, '', { color: C_GRIS, size: 9.2, h: 16 });
+    if (!(c.tvaPct > 0) && c.tva) ligneMontant(c.tva, '', { color: C_GRIS, size: 9.2, h: 16 });
     y -= 4;
     ligneMontant(c.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eurPdf(c.total), { total: true, gras: true, size: 11.2, h: 22 });
+    if (c.tvaPct > 0) ligneMontant(`dont TVA espagnole ${c.tvaPct} %`, eurPdf(c.tvaMontant), { color: C_GRIS, size: 9.2, h: 16 });
     y -= 6;
     if (c.acompte > 0) {
       ligneMontant(`Acompte à la réservation (${c.acomptePct} %)`, eurPdf(c.acompte), { gras: true });

@@ -757,13 +757,26 @@
     const rl = bien.remiseLongue || {}, remisePct = +rl.pct > 0 && +rl.nuits > 0 && nuits >= +rl.nuits && !sansPrix ? +rl.pct : 0;
     const remise = remisePct ? Math.round((total + supplement) * remisePct / 100) : 0;
     const tout = total + supplement - remise + totalExtras + menage;
-    /* Les prix affichés sont HORS TVA (décision Owen 2026-12-27) ; la TVA (tvaPct, Espagne 10 %) s'ajoute au total. */
+    /* Les prix saisis dans /gestion/ sont HORS TVA ; la TVA (tvaPct, Espagne 10 %) s'ajoute au total. Le site affiche tout TVA comprise (HM.ttc, HM.vueTTC). */
     const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
     const horsTva = tout;
     const tva = pct ? Math.round(tout * pct / 100) : 0;
     return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout + tva, nuits, minNuits, bloquees, enOption, surDemande: sansPrix > 0, moyenne: Math.round((tout + tva) / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
-  const eur = n => (+n).toLocaleString("fr-FR") + " €";
+  const eur = n => (+n).toLocaleString("fr-FR", Number.isInteger(+n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "\u00a0€";
+  /* prix hors TVA → prix affiché, TVA comprise */
+  const ttc = n => Math.round((+n || 0) * (100 + (+HM.TVA || 0))) / 100;
+  /* Vue « TVA comprise » d'une estimation calculée hors TVA : lignes arrondies à l'euro, dont la somme égale le total. */
+  const vueTTC = (e, total) => {
+    const pct = +e.tvaPct || 0;
+    if (!(pct > 0)) return e;
+    const f = 1 + pct / 100, r = n => Math.round((+n || 0) * f), u = n => Math.round((+n || 0) * f * 100) / 100;
+    const v = Object.assign({}, e, { sejour: r(e.sejour), supplement: r(e.supplement), remise: r(e.remise), menage: r(e.menage), prixConvenu: r(e.prixConvenu), ajustement: r(e.ajustement),
+      extras: (e.extras || []).map(x => Object.assign({}, x, { montant: r(x.montant), prix: u(x.prix) })) });
+    const ecart = Math.round(+total || 0) - (v.sejour + v.supplement - v.remise + v.menage + v.prixConvenu + v.ajustement + v.extras.reduce((a, x) => a + x.montant, 0));
+    if (e.ajustement) v.ajustement += ecart; else if (e.prixConvenu) v.prixConvenu += ecart; else if (v.remise) v.remise -= ecart; else if (v.supplement) v.supplement += ecart; else v.sejour += ecart;
+    return v;
+  };
 
-  window.HM = { TVA: 0, CLE, DEFAUTS, charger, enregistrerLocal, effacerLocal, prixPour, periodePour, bloquePour, prixMini, estimer, eur, clone };
+  window.HM = { TVA: 0, CLE, DEFAUTS, charger, enregistrerLocal, effacerLocal, prixPour, periodePour, bloquePour, prixMini, estimer, eur, ttc, vueTTC, clone };
 })();
