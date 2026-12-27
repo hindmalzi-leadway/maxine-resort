@@ -39,6 +39,9 @@ const tdR = td + ';text-align:right;white-space:nowrap';
 const vueTTC = (e, total) => {
   const pct = +e.tvaPct || 0;
   if (!(pct > 0)) return e;
+  /* anciennes demandes, dont les lignes étaient déjà TVA comprise */
+  const lignes0 = (+e.sejour || 0) + (+e.supplement || 0) - (+e.remise || 0) + (+e.menage || 0) + (e.extras || []).reduce((a, x) => a + (+x.montant || 0), 0);
+  if (!e.ajustement && !e.prixConvenu && Math.abs(lignes0 - (+total || 0)) < 1) return e;
   const f = 1 + pct / 100, r = n => Math.round((+n || 0) * f), u = n => Math.round((+n || 0) * f * 100) / 100;
   const v = Object.assign({}, e, { sejour: r(e.sejour), supplement: r(e.supplement), remise: r(e.remise), menage: r(e.menage), prixConvenu: r(e.prixConvenu), ajustement: r(e.ajustement),
     extras: (e.extras || []).map(x => Object.assign({}, x, { montant: r(x.montant), prix: u(x.prix) })) });
