@@ -212,6 +212,8 @@ const resumeAdaptation = () => {
   return l.length ? bloc(l.map(x => `<p style="${P};margin:0 0 8px;font-size:15px">${x}</p>`).join(''), 'Vos adaptations') : '';
 };
 const boutonsVerif = () => `<div style="margin:6px 0 10px">${btn(lien('envoyer'), 'Tout est bon : envoyer au client')}${btn(lien('adapter'), 'Adapter le contrat', true)}</div>`;
+const boutonLiberer = () => p('Le client ne donne plus de nouvelles ou renonce ? Ce bouton retire l\'option : les dates redeviennent libres sur le site et le client reçoit un mot poli.')
+  + `<div style="margin:6px 0 18px">${btn(lien('liberer'), 'Retirer l\'option', true)}</div>`;
 const mailVerification = (titre, intro) => ({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] À vérifier : contrat de ${nom}, version ${version} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre, sujet: 'Contrat à vérifier', pied: 'Mail automatique du site. ', apercu: 'Vérifiez le contrat joint, puis envoyez-le au client ou adaptez-le.', corps:
   p(intro)
   + p(`<b>Ouvrez le contrat joint</b> (« ${esc(nomFichierProprio)} »)${version > 1 ? `. C'est la <b>version ${version}</b> : elle remplace les précédentes, seule celle-ci peut partir chez le client.` : ''}`)
@@ -219,7 +221,7 @@ const mailVerification = (titre, intro) => ({ joindreContrat: true, nomContrat: 
   + boutonsVerif()
   + note('« Envoyer au client » : il reçoit le contrat et les coordonnées bancaires pour l\'acompte. « Adapter » : une page s\'ouvre pour changer le prix, l\'acompte, la caution, ajouter une condition particulière au contrat ou un mot pour le client ; vous recevez ensuite un nouveau contrat à vérifier.')
   + resumeAdaptation() + avertissements()
-  + bloc(recapSejour(d, row), 'Le séjour') }) });
+  + bloc(recapSejour(d, row), 'Le séjour') + boutonLiberer() }) });
 const mailsValidationClient = () => {
   let paiement = '';
   const tdP = `padding:4px 14px 4px 0;font-family:${SANS};font-size:13px;color:#7a7368;vertical-align:top;white-space:nowrap`, tdV = `padding:4px 0;font-family:${SERIF};font-size:15px;color:#141618`;
@@ -250,7 +252,9 @@ const mailsValidationClient = () => {
     p(`Le contrat de location (version ${version}, copie jointe) et les coordonnées bancaires viennent de partir chez <b>${esc(nom)}</b>${acompte > 0 ? `, avec un acompte de <b>${eur(acompte)}</b> à verser` : ''}.`)
     + bloc(recapSejour(d, row), 'Le séjour')
     + p('Quand le virement de l\'acompte est arrivé sur votre compte, cliquez ici : le client reçoit sa confirmation avec le détail de ce qu\'il reste à payer, et les dates sont bloquées sur le site.')
-    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'Acompte reçu : confirmer le séjour')}</div>` }) });
+    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'Acompte reçu : confirmer le séjour')}</div>`
+    + p('Pas d\'acompte reçu dans les délais, ou le client renonce ? Retirez l\'option : les dates redeviennent libres sur le site et le client reçoit un mot poli.')
+    + `<div style="margin:6px 0 18px">${btn(lien('liberer'), 'Retirer l\'option', true)}</div>` }) });
 };
 if (action === 'accepter') {
   if (statut === 'a_verifier') return ko('Déjà accepté', `La demande de ${esc(nom)} est acceptée : le contrat attend votre vérification dans votre boîte mail (« À vérifier : contrat de ${esc(nom)} »).`);
@@ -312,6 +316,24 @@ ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || 
     p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre demande pour <b>${esc(row.bienNom)}</b> ${esc(quand)}. Malheureusement, nous ne pouvons pas vous accueillir sur ces dates.`)
     + p(`Si vos dates sont souples, répondez à ce mail : nous regardons volontiers ce qui est possible autour, ou dans notre autre maison.`) + signature(R.nomHote) }) });
   html = page('Demande refusée', `${esc(nom)} vient de recevoir un mot pour lui dire que ces dates ne sont pas possibles.${bloque ? ' L\'option sur ces dates est retirée du site.' : ''}`, true);
+} else if (action === 'liberer' || action === 'liberer_ok') {
+  if (statut === 'option_retiree') return ko('Option déjà retirée', `L'option de ${esc(nom)} a déjà été retirée : les dates sont libres sur le site.`);
+  if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée : il n'y a pas d'option sur ces dates.`);
+  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez directement au client.`);
+  if (statut !== 'a_verifier' && statut !== 'acceptee') return ko('Pas d\'option', `La demande de ${esc(nom)} n'a pas encore été acceptée : il n'y a pas d'option à retirer.`);
+  if (action === 'liberer') {
+    /* Page de confirmation : rien ne change tant que le propriétaire n'a pas cliqué (évite les clics accidentels ou les liens ouverts par un antivirus). */
+    const confirmer = `<a href="${lien('liberer_ok')}" style="display:inline-block;margin-top:18px;padding:14px 26px;background:#C8A868;color:#141618;text-decoration:none;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;border-radius:3px">Oui, retirer l'option</a>`;
+    return [{ json: { valide: false, html: page('Retirer l\'option ?', `Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} réservées en option pour <b>${esc(nom)}</b> redeviendront libres sur le site, et ${esc(prenom)} recevra un mot pour le prévenir.<br>${confirmer}`, true), mails: [], bloque: null } }];
+  }
+  nouveauStatut = 'option_retiree';
+  bloque = { bien: row.bien, ref: row.ref, retirer: true };
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre option pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Nous avons libéré les dates', sujet: 'Votre option', apercu: 'Sans acompte reçu, les dates sont de nouveau disponibles.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`Nous vous avions gardé <b>${esc(row.bienNom)}</b> ${esc(quand)} en option, en attendant votre acompte. Comme nous ne l'avons pas reçu, nous avons libéré ces dates pour d'autres voyageurs.`)
+    + p('Si vous êtes toujours intéressé, ou s\'il s\'agit d\'un oubli, répondez simplement à ce mail : si les dates sont encore libres, nous reprenons volontiers votre réservation.') + signature(R.nomHote) }) });
+  mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Option retirée – ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Option retirée · ${esc(nom)}`, sujet: 'Option retirée', pied: 'Mail automatique du site. ', corps:
+    p(`L'option de <b>${esc(nom)}</b> est retirée. Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont de nouveau libres sur le site (mise à jour en 2 minutes environ), et le client a reçu un mot pour le prévenir.`) + bloc(recapSejour(d, row), 'Le séjour') }) });
+  html = page('Option retirée', `Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont de nouveau libres sur le site (mise à jour en 2 minutes environ). ${esc(nom)} a reçu un mot pour le prévenir.`, true);
 } else if (action === 'acompte') {
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé.`);
   if (statut === 'a_verifier') return ko('Contrat pas encore envoyé', 'Le contrat attend encore votre vérification : cliquez d\'abord sur « Envoyer au client » dans le mail « À vérifier ».');
