@@ -498,3 +498,27 @@ footer.pied .brand-logo { width:207px; height:54px; max-width:100%; object-fit:c
   .home .hero-copy h1 { font-size:clamp(2.35rem,8.5vw,3rem); max-width:15ch; }
   .demande .grid > .cal-wrap,.demande .grid > #form-demande { padding:1rem; }
 }
+
+/* titres des cartes : alignés sur les photos, sur une ligne à l'ordinateur */
+.home .adresse .entete h3{font-size:clamp(1.45rem,2.5vw,2.3rem);line-height:1.15}
+.tarifs table{min-width:0}
+@media (min-width:861px){.tarifs .regles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* le point de séparation disparaît en début de ligne au lieu de rester seul en fin de ligne */
+.home .adresse .faits{overflow:hidden;gap:.45rem 0}
+.home .adresse .faits li{position:relative;padding:0 1.5rem 0 0}
+.home .adresse .faits li:not(:last-child)::after{content:none}
+.home .adresse .faits li::before{content:'·';position:absolute;left:-.9rem;color:var(--accent)}
+/* tarifs sur téléphone : le prix reste visible, sans défilement latéral */
+@media (max-width:640px){
+  .tarifs table,.tarifs tbody{display:block;min-width:0}
+  .tarifs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tarifs tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1rem;padding:.9rem 1rem;border-top:1px solid var(--ligne)}
+  .tarifs tbody tr:first-child{border-top:0}
+  .tarifs td{padding:0;border:0}
+  .tarifs td:nth-child(1){grid-area:1/1}
+  .tarifs td:nth-child(2){grid-area:2/1}
+  .tarifs td:nth-child(3){grid-area:3/1;font-size:.85rem;color:var(--gris)}
+  .tarifs td:nth-child(3)::before{content:'Minimum '}
+  .tarifs td:nth-child(4){grid-area:1/2/4/3;align-self:center}
+  .tarifs td b.ht::after{content:' HT*';font-family:var(--sans,inherit);font-size:.7rem;color:var(--gris)}
+}
