@@ -61,8 +61,8 @@ function recapSejour(d, row, opts) {
     if (est.menage > 0) h += l('Ménage de fin de séjour', eur(est.menage));
     if (est.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(est.prixConvenu));
     if (est.ajustement) h += l(`Ajustement convenu${est.ajustement < 0 ? ' (remise)' : ''}`, (est.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(est.ajustement)));
-    if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA ${esc(est.tvaPct)} % : ${eur(est.tva)} (hors TVA ${eur(est.horsTva)})</span>`, '');
-    h += l('Total du séjour', eur(total), true);
+    if (est.tvaPct > 0) { h += l('<b>Total hors TVA</b>', `<b>${eur(est.horsTva)}</b>`); h += l(`+ TVA espagnole ${esc(est.tvaPct)} %`, eur(est.tva)); }
+    h += l(est.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eur(total), true);
     if (acompte > 0) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
@@ -112,7 +112,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
     departTxt: cond.depart ? `départ ${cond.depart}` : 'départ avant 10h',
     personnes: +row.personnes || 0,
     detailVoyageurs: adultes != null ? `${adultes} adulte${adultes > 1 ? 's' : ''}${enfants ? `, ${enfants} enfant${enfants > 1 ? 's' : ''}` : ''}` : '',
-    lignes, tva: est.tvaPct > 0 ? `dont TVA ${est.tvaPct} % : ${eur(est.tva)} (montant hors TVA : ${eur(est.horsTva)})` : '',
+    lignes, tva: '', tvaPct: est.tvaPct > 0 ? +est.tvaPct : 0, tvaMontant: est.tvaPct > 0 ? +est.tva || 0 : 0, horsTva: est.tvaPct > 0 ? +est.horsTva || 0 : 0,
     total: est.surDemande ? 0 : total, acompte, acomptePct: +cond.acomptePct || 30, soldeJours, soldeLimite, caution,
     titulaire: pm.titulaire || '', iban: pm.iban || '', bic: pm.bic || '', communication,
     lieu: condCfg.contratLieu || 'Bruxelles', nomHote: 'Maxine',
@@ -172,8 +172,11 @@ if (ad) {
   let t = base;
   if (ad.total != null && +ad.total !== base) {
     t = +ad.total;
-    if (e.surDemande || !(base > 0)) { e.surDemande = false; e.prixConvenu = t; } else e.ajustement = Math.round((t - base) * 100) / 100;
-    if (pctT > 0) { e.tvaPct = pctT; e.horsTva = Math.round(t / (1 + pctT / 100) * 100) / 100; e.tva = Math.round((t - e.horsTva) * 100) / 100; }
+    /* Le total saisi est TVA comprise ; les lignes du détail sont hors TVA : l'ajustement est donc calculé hors TVA. */
+    const htNouveau = pctT > 0 ? Math.round(t / (1 + pctT / 100) * 100) / 100 : t;
+    const htAncien = pctT > 0 ? (+e.horsTva > 0 ? +e.horsTva : Math.round(base / (1 + pctT / 100) * 100) / 100) : base;
+    if (e.surDemande || !(base > 0)) { e.surDemande = false; e.prixConvenu = htNouveau; } else e.ajustement = Math.round((htNouveau - htAncien) * 100) / 100;
+    if (pctT > 0) { e.tvaPct = pctT; e.horsTva = htNouveau; e.tva = Math.round((t - htNouveau) * 100) / 100; }
   }
   let a = +row.acompte || 0;
   if (ad.acompte != null) a = +ad.acompte; else if (t !== base) a = Math.round(t * (+d.conditions.acomptePct || 30) / 100);

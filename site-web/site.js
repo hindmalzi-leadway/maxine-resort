@@ -85,7 +85,7 @@
     const faq = $("#faq-conditions");
     if (faq && BIEN) {
       const b = B[BIEN];
-      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont TTC, TVA espagnole de ${k.tvaPct} % incluse. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde${b.caution ? `, avec la caution de ${eur(b.caution)} (restituée après l'état des lieux),` : ""} se règle par virement ${k.soldeJours} jours avant l'arrivée. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
+      faq.textContent = `${k.tvaPct > 0 ? `Les prix affichés sont hors TVA : la TVA espagnole de ${k.tvaPct} % s'ajoute et apparaît dans le détail de l'estimation. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation, le solde${b.caution ? `, avec la caution de ${eur(b.caution)} (restituée après l'état des lieux),` : ""} se règle par virement ${k.soldeJours} jours avant l'arrivée. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s'applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
     }
     if (BIEN) { tableauTarifs(); preselection(); initCalendrier(); dessinerOptions(); estimer(); }
     initFinder(); dessinerAvis();
@@ -97,11 +97,11 @@
     const b = CFG.biens[BIEN];
     const per = (b.periodes || []).filter(p => p.debut && p.fin).sort((a, c) => a.debut.localeCompare(c.debut));
     const fd = v => new Date(v + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-    box.innerHTML = `<table><thead><tr><th>Période</th><th>Dates</th><th>Séjour minimum</th><th>Prix par nuit*</th></tr></thead><tbody>` +
+    box.innerHTML = `<table><thead><tr><th>Période</th><th>Dates</th><th>Séjour minimum</th><th>Prix par nuit hors TVA*</th></tr></thead><tbody>` +
       per.map(p => `<tr><td><strong>${esc(p.nom || "Période")}</strong></td><td>du ${fd(p.debut)} au ${fd(p.fin)}</td><td>${esc(p.minNuits || b.minNuits)} nuits</td><td><b>${eur(p.prix)}</b></td></tr>`).join("") +
       `<tr><td><strong>Reste de l'année</strong></td><td>en dehors des périodes ci-dessus</td><td>${esc(b.minNuits)} nuits</td><td><b>${b.prixBase > 0 ? eur(b.prixBase) : "Sur demande"}</b></td></tr></tbody></table>`;
     const r = $("#tarifs-regles"); if (r) r.innerHTML = `
-      <div><b>*Prix pour ${esc(b.persInclus)} personnes</b>Au-delà, comptez ${eur(b.supplementPers)} par personne et par nuit, jusqu'à ${esc(b.max)} personnes.</div>
+      <div><b>*Prix hors TVA, pour ${esc(b.persInclus)} personnes</b>${(CFG.conditions || {}).tvaPct > 0 ? `TVA espagnole de ${esc(CFG.conditions.tvaPct)} % en plus. ` : ""}Au-delà, comptez ${eur(b.supplementPers)} par personne et par nuit, jusqu'à ${esc(b.max)} personnes.</div>
       ${b.remiseLongue && +b.remiseLongue.pct > 0 && +b.remiseLongue.nuits > 0 ? `<div><b>Séjour long</b>${esc(b.remiseLongue.pct)} % de remise sur la location dès ${esc(b.remiseLongue.nuits)} nuits (deux semaines), calculée automatiquement.</div>` : ""}
       <div><b>Caution</b>${b.caution ? eur(b.caution) + ", versée avec le solde et restituée après l'état des lieux." : "Aucune caution demandée."}</div>
       <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l'arrivée.</div>
@@ -263,11 +263,11 @@
     if (e.remise > 0) lignes += `<div class="ligne"><span>Remise séjour long · ${e.remisePct} % dès ${e.remiseNuits} nuits</span><span>− ${eur(e.remise)}</span></div>`;
     (e.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
     if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(e.menage)}</span></div>`;
-    if (e.tvaPct > 0) lignes += `<div class="ligne detail"><span>Hors TVA</span><span>${eur(e.horsTva)}</span></div><div class="ligne detail"><span>TVA espagnole ${e.tvaPct} %</span><span>${eur(e.tva)}</span></div>`;
+    if (e.tvaPct > 0) lignes += `<div class="ligne detail"><span><b>Total hors TVA</b></span><span><b>${eur(e.horsTva)}</b></span></div><div class="ligne detail"><span>+ TVA espagnole ${e.tvaPct} %</span><span>${eur(e.tva)}</span></div>`;
     if (b.caution) lignes += `<div class="ligne"><span>Caution, versée avec le solde et restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
-    $("#estim-sous").textContent = `${e.tvaPct > 0 ? "TVA incluse · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
+    $("#estim-sous").textContent = `${e.tvaPct > 0 ? "Total TVA comprise · " : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
     if (e.bloquees) warn.textContent = e.enOption === e.bloquees ? "Ces dates sont en option : nous avons dit oui à un autre voyageur et attendons son acompte. Elles ne sont donc pas réservables pour l'instant. Si elles se libèrent, nous pouvons vous prévenir : écrivez-nous." : "Ces dates comprennent des nuits indisponibles.";
     else if (e.nuits < e.minNuits) { warn.classList.add("fort"); warn.textContent = `Séjour trop court : nous louons à partir de ${e.minNuits} nuits sur ces dates. Choisissez au moins ${e.minNuits} nuits pour envoyer une demande, ou écrivez-nous via le formulaire de contact pour un cas particulier.`; if (envoi) { envoi.disabled = true; envoi.title = `Minimum ${e.minNuits} nuits`; } }
     else if (+b.nuitsSurDemande > 0 && e.nuits < +b.nuitsSurDemande) warn.textContent = `Séjour de ${e.nuits} nuits : accepté sur demande, selon le calendrier. Envoyez votre demande, nous vous confirmons rapidement.`;

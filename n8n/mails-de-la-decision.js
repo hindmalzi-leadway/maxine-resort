@@ -239,9 +239,10 @@ function contratPDF(c) {
     place(40 + (c.lignes.length + 5) * 19);
     para(`Le prix total de la location est fixé à **${eurPdf(c.total)}** toutes taxes comprises, détaillé comme suit :`, { apres: 6 });
     c.lignes.forEach(l => ligneMontant(l[0], eurPdf(l[1]), { note: l[2] }));
-    if (c.tva) ligneMontant(c.tva, '', { color: C_GRIS, size: 9.2, h: 16 });
+    if (c.tvaPct > 0) { ligneMontant('Total hors TVA', eurPdf(c.horsTva), { gras: true }); ligneMontant(`TVA espagnole ${c.tvaPct} %`, eurPdf(c.tvaMontant)); }
+    else if (c.tva) ligneMontant(c.tva, '', { color: C_GRIS, size: 9.2, h: 16 });
     y -= 4;
-    ligneMontant('Total du séjour', eurPdf(c.total), { total: true, gras: true, size: 11.2, h: 22 });
+    ligneMontant(c.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eurPdf(c.total), { total: true, gras: true, size: 11.2, h: 22 });
     y -= 6;
     if (c.acompte > 0) {
       ligneMontant(`Acompte à la réservation (${c.acomptePct} %)`, eurPdf(c.acompte), { gras: true });

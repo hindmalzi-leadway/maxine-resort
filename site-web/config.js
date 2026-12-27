@@ -757,11 +757,11 @@
     const rl = bien.remiseLongue || {}, remisePct = +rl.pct > 0 && +rl.nuits > 0 && nuits >= +rl.nuits && !sansPrix ? +rl.pct : 0;
     const remise = remisePct ? Math.round((total + supplement) * remisePct / 100) : 0;
     const tout = total + supplement - remise + totalExtras + menage;
-    /* Les prix affichés sont TTC ; la TVA (tvaPct, Espagne 10 %) est extraite pour le détail. */
+    /* Les prix affichés sont HORS TVA (décision Owen 2026-12-27) ; la TVA (tvaPct, Espagne 10 %) s'ajoute au total. */
     const pct = Math.max(0, +(bien.tvaPct ?? HM.TVA ?? 0) || 0);
-    const horsTva = pct ? Math.round(tout / (1 + pct / 100)) : tout;
-    const tva = tout - horsTva;
-    return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout, nuits, minNuits, bloquees, enOption, surDemande: sansPrix > 0, moyenne: Math.round(tout / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
+    const horsTva = tout;
+    const tva = pct ? Math.round(tout * pct / 100) : 0;
+    return { sejour: total, supplement, remise, remisePct, remiseNuits: remisePct ? +rl.nuits : 0, extras: lignesExtras, totalExtras, menage, horsTva, tva, tvaPct: pct, total: tout + tva, nuits, minNuits, bloquees, enOption, surDemande: sansPrix > 0, moyenne: Math.round((tout + tva) / nuits), extraPers: Math.max(0, (+personnes || 0) - (+bien.persInclus || 99)) };
   }
   const eur = n => (+n).toLocaleString("fr-FR") + " €";
 
