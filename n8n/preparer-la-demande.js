@@ -61,8 +61,8 @@ function recapSejour(d, row, opts) {
     if (est.menage > 0) h += l('Ménage de fin de séjour', eur(est.menage));
     if (est.prixConvenu > 0) h += l('Prix convenu pour le séjour', eur(est.prixConvenu));
     if (est.ajustement) h += l(`Ajustement convenu${est.ajustement < 0 ? ' (remise)' : ''}`, (est.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(est.ajustement)));
-    if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA ${esc(est.tvaPct)} % : ${eur(est.tva)} (hors TVA ${eur(est.horsTva)})</span>`, '');
-    h += l('Total du séjour', eur(total), true);
+    if (est.tvaPct > 0) { h += l('<b>Total hors TVA</b>', `<b>${eur(est.horsTva)}</b>`); h += l(`+ TVA espagnole ${esc(est.tvaPct)} %`, eur(est.tva)); }
+    h += l(est.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eur(total), true);
     if (acompte > 0) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
