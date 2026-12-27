@@ -380,9 +380,13 @@
         ? { url: svc.url, corps: Object.assign({ type: "message" }, details || {}, { nom: expediteur.nom, email: expediteur.email, sujet, recap: corps, hp: "",
             conditions: { acomptePct: k.acomptePct, soldeJours: k.soldeJours, annulationJours: k.annulationJours, tvaPct: k.tvaPct, arrivee: k.arrivee, depart: k.depart, texteLibre: k.texteLibre } }) }
         : { url: "https://api.web3forms.com/submit", corps: { access_key: svc.cle, subject: sujet, from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" } };
-      const r = await fetch(envoi.url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(envoi.corps) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.success) throw new Error(j.message || r.status);
+      const poster = async (url, corps) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(corps) }); const j = await r.json().catch(() => ({})); if (!r.ok || !j.success) throw new Error(j.message || r.status); };
+      try { await poster(envoi.url, envoi.corps); }
+      catch (e1) {
+        /* Secours : si l'automatisation ne répond pas, la demande part quand même par Web3Forms. */
+        if (svc.service !== "n8n" || !svc.cle) throw e1;
+        await poster("https://api.web3forms.com/submit", { access_key: svc.cle, subject: sujet + " (envoi de secours)", from_name: expediteur.nom + " · Maxine Resort", email: expediteur.email, message: corps, botcheck: "" });
+      }
       form.querySelectorAll("input:not([type=hidden]), textarea, select").forEach(el => { if (el.type === "checkbox") el.checked = false; else if (el.type !== "number") el.value = ""; });
       const ok = $(recapId); ok.classList.add("show");
       ok.innerHTML = `<p class="ok"><b>Votre message est bien parti.</b><br>Nous vous répondons ${esc(CFG.contact.delaiReponse || "rapidement")} à l'adresse ${esc(expediteur.email)}. Rien n'est réservé ni payé à ce stade.</p>`;
