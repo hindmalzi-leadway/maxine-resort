@@ -121,6 +121,13 @@
           "fin": "2027-11-14",
           "note": "Réservé MR-270101-PZQC",
           "ref": "MR-270101-PZQC"
+        },
+        {
+          "debut": "2027-12-06",
+          "fin": "2027-12-19",
+          "note": "Option MR-270101-VK24",
+          "option": true,
+          "ref": "MR-270101-VK24"
         }
       ],
       "persInclus": 6,
