@@ -141,6 +141,11 @@ const titre = type === 'demande' ? 'Demande de séjour' : type === 'avis' ? 'Nou
 const quand = arrivee && depart ? ` ${qd(arrivee, depart)}` : '';
 const prenom = nom.split(/\s+/)[0];
 /* Lien d'écriture plutôt que « répondre » : une réponse citerait les boutons du propriétaire chez le client */
+/* Objets, lisibles dès les premiers mots dans la boîte du propriétaire :
+   « [Site] Nom, … » = mail du site avec des boutons ; « Nom, votre séjour… » = échange avec la personne. */
+const nomObjet = String(nom || '').replace(/[\[\]\r\n]/g, '').trim().slice(0, 60) || 'Bonjour', lieuObjet = bien === 'appartement' ? 'Piles' : bien === 'villa' ? 'Alicante' : 'Maxine Resort';
+const objetPersonne = type === 'demande' ? `${nomObjet}, votre séjour à ${lieuObjet}${quand}` : type === 'avis' ? `${nomObjet}, votre avis sur ${lieuObjet}` : `${nomObjet}, message à Maxine Resort`;
+const objetSite = type === 'demande' ? `[Site] ${nomObjet}, ${lieuObjet}${quand}` : type === 'avis' ? `[Site] ${nomObjet}, avis sur ${lieuObjet}` : objetPersonne;
 const ecrire = objet => `<a href="mailto:${esc(email)}?subject=${encodeURIComponent(objet)}" style="color:#A98B55">écrivez à ${esc(prenom)}</a>`;
 const hero = heroPour(R.siteUrl, bien);
 /* Un avis se lit mieux sans la lettre qui l'entoure : note, mois du séjour, texte */
@@ -154,10 +159,11 @@ let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style
 if (type === 'demande') {
   corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Indiquez-le avec « Accepter avec un autre prix ».')
     + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('adapter'), 'Accepter avec un autre prix', true)}${btn(lien('refuser'), 'Refuser', true)}</div>`
-    + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous vous êtes mis d'accord sur une réduction, passez par « Accepter avec un autre prix » : ${esc(prenom)} ne voit que le nouveau montant. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, ${ecrire(`Votre séjour à ${bienNom}${quand ? ',' + quand : ''}`)}.`);
+    + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous vous êtes mis d'accord sur une réduction, passez par « Accepter avec un autre prix » : ${esc(prenom)} ne voit que le nouveau montant. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, ${ecrire(objetPersonne)}.`)
+    + note(`Dans votre boîte, les mails du site commencent par <b>[Site]</b>. Ceux qui commencent par <b>${esc(nomObjet)}</b> sont vos échanges avec ${esc(prenom)}.`);
 } else if (type === 'avis') {
   corpsProprio += `<div style="margin:6px 0 18px">${btn(lien('publier'), 'Publier cet avis')} &nbsp; ${btn(lien('ignorer'), 'Ne pas publier', true)}</div>`
-    + note(`Rien n'apparaît sur le site tant que vous n'avez pas choisi « Publier ». Si vous ne publiez pas, ${esc(prenom)} ne reçoit aucun mail. Pour remercier ${esc(prenom)} ou poser une question, ${ecrire(`Votre avis sur ${bienNom}`)}.`);
+    + note(`Rien n'apparaît sur le site tant que vous n'avez pas choisi « Publier ». Si vous ne publiez pas, ${esc(prenom)} ne reçoit aucun mail. Pour remercier ${esc(prenom)} ou poser une question, ${ecrire(objetPersonne)}.`);
 } else {
   corpsProprio += note(`Pour répondre à ${esc(prenom)}, répondez à ce mail.`);
 }
@@ -171,9 +177,8 @@ const corpsClient = p(`Bonjour ${esc(prenom)},`) + p(intro) + detail
   + (type === 'demande' ? p(`Pour l'instant, rien n'est réservé et vous n'avez rien à payer. Si c'est bon pour ces dates, je vous envoie le contrat et les coordonnées pour l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}.`) : '')
   + (type === 'avis' ? '' : p('Une question d\'ici là ? Répondez à ce mail.')) + signature(R.nomHote);
 const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'J\'ai bien reçu votre demande' : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `Je vous réponds ${R.delaiReponse}.` : type === 'avis' ? 'Je le lis avec attention.' : `Je vous réponds ${R.delaiReponse}.` });
-const objetClient = `Votre séjour à ${bienNom}${quand ? ',' + quand : ''}`;
 const mails = [
-  { to: R.proprietaireEmail, replyTo: type === 'message' ? email : R.proprietaireEmail, subject: `[Maxine Resort] ${type === 'demande' ? 'Demande de' : type === 'avis' ? 'Avis de' : 'Message de'} ${nom}${quand ? ',' + quand : ''}`, html: htmlProprio },
-  { to: email, replyTo: R.proprietaireEmail, subject: type === 'demande' ? objetClient : type === 'avis' ? `Votre avis sur ${bienNom}` : 'J\'ai bien reçu votre message', html: htmlClient }
+  { to: R.proprietaireEmail, replyTo: type === 'message' ? email : R.proprietaireEmail, subject: objetSite, html: htmlProprio },
+  { to: email, replyTo: R.proprietaireEmail, subject: objetPersonne, html: htmlClient }
 ];
 return [{ json: { valide: true, ref, jeton, statut: 'nouvelle', type, bien, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte, recap, donnees: JSON.stringify(d).slice(0, 20000), historique: `${now.toISOString()} reçue`, mails, reponse: { success: true, ref } } }];

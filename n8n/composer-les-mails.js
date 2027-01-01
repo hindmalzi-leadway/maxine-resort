@@ -28,10 +28,11 @@ const sortie = [];
 const items = $input.all();
 for (let i = 0; i < items.length; i++) {
   const m = items[i].json;
-  const proprio = String(m.subject || '').startsWith('[Maxine Resort]');
+  const parLuxury = String(m.to).toLowerCase() === String(luxury).toLowerCase();
+  /* Mail au propriétaire : objet « [Site] », ou premier mail d'un simple message (même objet que celui du client) */
+  const proprio = parLuxury || String(m.subject || '').startsWith('[Site]') || (branche === 'demande' && i === 0);
   const connu = fils[proprio ? 'p' : 'c'] || {};
   const fil = connu.m || `<${String(ref || 'site').toLowerCase()}.${proprio ? 'p' : 'c'}@maxineresort.com>`;
-  const parLuxury = String(m.to).toLowerCase() === String(luxury).toLowerCase();
   /* Premier mail : il porte l'identifiant de la conversation. Les suivants y répondent. */
   const suite = branche === 'decision' ? [`In-Reply-To: ${fil}`, `References: ${fil}`] : parLuxury ? [`References: ${fil}`] : [`Message-ID: ${fil}`];
   const alt = `alt_${ref}_${i}`, mix = `mix_${ref}_${i}`;
