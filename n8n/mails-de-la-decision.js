@@ -306,7 +306,7 @@ function contratPDF(c) {
     doc.text(x + 14, y - sh + 12, sig && t === 'LE BAILLEUR' ? `Signé le ${fLong(c.date)}` : 'Signature', 'H', 7.2, C_GRIS);
   });
   y -= sh + 18;
-  para(`Merci de renvoyer ce contrat signé (photo ou scan) en répondant au mail, ou de le signer à votre arrivée.`, { size: 9, f: 'I', color: C_GRIS, justifie: false });
+  para(`Merci de renvoyer ce contrat signé (photo ou scan) en répondant au mail.`, { size: 9, f: 'I', color: C_GRIS, justifie: false });
 
   /* ---- Pieds de page ---- */
   const nb = doc.pages.length;
