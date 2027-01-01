@@ -251,10 +251,45 @@ function fusion(base, sur) {
   for (const k of Object.keys(sur)) { if (INTERDIT.has(k)) continue; out[k] = (base && typeof base[k] === "object" && !Array.isArray(base[k])) ? fusion(base[k], sur[k]) : fusion(undefined, sur[k]); }
   return out;
 }
+/* Les mails écrivent aussi dans le site (options, réservations, avis publiés). Avant d'afficher un brouillon ou de publier,
+   on reprend ce qui a changé en ligne depuis l'ouverture de la page, pour ne jamais effacer une réservation. */
+const CLE_BASE = "mr_base_v1";
+let BASE = {};
+const cleAvis = a => "avis|" + (a.nom || "") + "|" + (a.texte || "");
+function etatEnLigne(c) {
+  const o = {};
+  for (const [id, b] of Object.entries(c.biens || {})) for (const l of (b.bloque || [])) if (l.ref) o[id + "|" + l.ref] = JSON.stringify([l.debut, l.fin, !!l.option, l.note || ""]);
+  for (const a of ((c.avis || {}).liste || [])) o[cleAvis(a)] = 1;
+  return o;
+}
+function rattraper(cfg, enLigne, base) {
+  let change = false; const la = etatEnLigne(enLigne);
+  for (const [id, b] of Object.entries(cfg.biens || {})) {
+    const dist = (((enLigne.biens || {})[id] || {}).bloque || []).filter(l => l.ref), vus = new Set(), out = [];
+    for (const l of (b.bloque || [])) {
+      if (!l.ref) { out.push(l); continue; }
+      const k = id + "|" + l.ref, d = dist.find(x => x.ref === l.ref); vus.add(l.ref);
+      if (!d) { change = true; continue; }                                  // option retirée entre-temps
+      if (base[k] !== la[k]) { if (JSON.stringify(d) !== JSON.stringify(l)) change = true; out.push(d); } else out.push(l);
+    }
+    for (const d of dist) if (!vus.has(d.ref) && !(id + "|" + d.ref in base)) { out.push(d); change = true; }   // nouvelle demande acceptée
+    b.bloque = out;
+  }
+  if (cfg.avis) {
+    const ici = new Set((cfg.avis.liste || []).map(cleAvis));
+    const neufs = ((enLigne.avis || {}).liste || []).filter(a => !ici.has(cleAvis(a)) && !(cleAvis(a) in base));
+    if (neufs.length) { cfg.avis.liste = neufs.concat(cfg.avis.liste || []); change = true; }
+  }
+  return change;
+}
 async function chargerAdmin() {
-  let cfg = HM.clone(HM.DEFAUTS);
-  try { const r = await fetch("../config.json", { cache: "no-store" }); if (r.ok) cfg = fusion(cfg, await r.json()); } catch (e) {}
-  try { const loc = localStorage.getItem(HM.CLE); if (loc) cfg = fusion(cfg, JSON.parse(loc)); } catch (e) {}
+  let cfg = HM.clone(HM.DEFAUTS), enLigne = null;
+  try { const r = await fetch("../config.json", { cache: "no-store" }); if (r.ok) { enLigne = await r.json(); cfg = fusion(cfg, enLigne); } } catch (e) {}
+  try {
+    const loc = localStorage.getItem(HM.CLE);
+    if (loc) { cfg = fusion(cfg, JSON.parse(loc)); if (enLigne) rattraper(cfg, enLigne, JSON.parse(localStorage.getItem(CLE_BASE) || "{}")); }
+  } catch (e) {}
+  if (enLigne) BASE = etatEnLigne(enLigne);
   return cfg;
 }
 /* ----- porte d'entrée : la clé GitHub est la seule authentification réelle ----- */
@@ -327,18 +362,21 @@ document.addEventListener("change", e => { if (e.target && e.target.id === "p-si
 document.addEventListener("click", e => { if (e.target && e.target.id === "p-sig-effacer") { SIG = { b64: "", dim: null }; apercuSignature(); } });
 function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() }, signature:SIG.b64, signatureDim:SIG.dim }; }
 function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; SIG = { b64: pm.signature||"", dim: pm.signatureDim||null }; apercuSignature(); }
+let PAIEMENT_LU = false;
 async function chargerPaiement() {
+  PAIEMENT_LU = false;
   const t = cleMemorisee(), etat = $("#p-etat"); afficherPaiement({});
   if (!cleValide(t)) { etat.textContent = "Entrez votre clé pour voir ces coordonnées."; return; }
   try {
     const r = await fetch(urlVar(VAR_PAIEMENT), { headers: entetesGH(t) });
-    if (r.status === 404) { etat.textContent = "Aucune coordonnée enregistrée pour l'instant."; return; }
+    if (r.status === 404) { PAIEMENT_LU = true; etat.textContent = "Aucune coordonnée enregistrée pour l'instant."; return; }
     if (r.status === 403) { etat.textContent = "Votre clé n'a pas la permission Variables : les coordonnées de paiement ne peuvent pas être lues ni enregistrées."; return; }
     if (!r.ok) { etat.textContent = "Lecture impossible (" + r.status + ")."; return; }
-    afficherPaiement(JSON.parse((await r.json()).value || "{}")); etat.textContent = "Coordonnées chargées depuis la variable privée du dépôt.";
+    afficherPaiement(JSON.parse((await r.json()).value || "{}")); PAIEMENT_LU = true; etat.textContent = "Coordonnées chargées depuis la variable privée du dépôt.";
   } catch (e) { etat.textContent = "Lecture impossible pour le moment."; }
 }
 async function publierPaiement(t) {
+  if (!PAIEMENT_LU) return "";   // jamais lues sur cette page : on ne risque pas de les remplacer par des cases vides
   const pm = lirePaiement(); if (!Object.values(pm).some(v => v && v !== "{nom} {arrivee} {depart}")) return "";
   const corps = JSON.stringify({ name: VAR_PAIEMENT, value: JSON.stringify(pm) });
   let r = await fetch(urlVar(VAR_PAIEMENT), { method: "PATCH", headers: entetesGH(t), body: corps });
@@ -355,7 +393,6 @@ async function publier() {
   if (!cleValide(token)) { toast("Collez d'abord votre clé GitHub dans l'onglet Publier."); $$(".onglets button").find(b => b.dataset.tab === "publier").click(); $("#gh-token").focus(); return; }
   if (token !== cleMemorisee()) memoriserCle(token, true);
   lire(); delete CFG.admin;
-  const contenu = JSON.stringify(CFG, null, 2) + "\n";
   const url = `https://api.github.com/repos/${DEPOT.owner}/${DEPOT.repo}/contents/${DEPOT.fichier}`;
   const entetes = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" };
   const etat = $("#pub-etat"); etat.textContent = "Publication en cours…";
@@ -364,10 +401,14 @@ async function publier() {
     const g = await fetch(`${url}?ref=${DEPOT.branche}`, { headers: entetes });
     if (g.status === 401 || g.status === 403) throw new Error("Clé refusée par GitHub. Vérifiez qu'elle donne l'accès « Contents : Read and write » au dépôt maxine-resort.");
     if (!g.ok) throw new Error("Lecture du fichier impossible (" + g.status + ").");
-    const sha = (await g.json()).sha;
+    const distant = await g.json(), sha = distant.sha;
+    const enLigne = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(distant.content.replace(/\s/g, "")), c => c.charCodeAt(0))));
+    const repris = rattraper(CFG, enLigne, BASE);
+    const contenu = JSON.stringify(CFG, null, 2) + "\n";
     const p = await fetch(url, { method: "PUT", headers: entetes, body: JSON.stringify({ message: "Mise à jour des tarifs et réglages depuis l'outil propriétaires", content: b64utf8(contenu), sha, branch: DEPOT.branche }) });
     if (!p.ok) { const j = await p.json().catch(() => ({})); throw new Error(j.message || ("Envoi refusé (" + p.status + ")")); }
-    HM.effacerLocal();
+    HM.effacerLocal(); BASE = etatEnLigne(CFG);
+    if (repris) { for (const id of ["villa", "appartement"]) rendreBien(id); rendreAvis(); }
     const errPm = await publierPaiement(token); if (errPm) { toast(errPm); $("#p-etat").textContent = errPm; }
     $("#etat").textContent = "Publié. Le site se met à jour en une à deux minutes.";
     etat.textContent = "Publié à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + ". Le site est mis à jour en une à deux minutes (rechargez la page du site).";
@@ -533,7 +574,7 @@ function calendrier(id){
 
 /* ----- enregistrer / publier ----- */
 function majJson(){ lire(); delete CFG.admin; const txt = JSON.stringify(CFG, null, 2); $("#json").textContent = txt; try { $("#dl").href = URL.createObjectURL(new Blob([txt], {type:"application/json"})); } catch(e){} }
-$("#save").addEventListener("click", () => { lire(); if (HM.enregistrerLocal(CFG)) { toast("Brouillon enregistré sur cet appareil. Cliquez sur Publier pour le mettre en ligne."); $("#etat").textContent = "Brouillon non publié sur cet appareil."; majJson(); } else toast("Impossible d'enregistrer dans ce navigateur."); });
+$("#save").addEventListener("click", () => { lire(); if (HM.enregistrerLocal(CFG)) { try { localStorage.setItem(CLE_BASE, JSON.stringify(BASE)); } catch (e) {} toast("Brouillon enregistré sur cet appareil. Cliquez sur Publier pour le mettre en ligne."); $("#etat").textContent = "Brouillon non publié sur cet appareil."; majJson(); } else toast("Impossible d'enregistrer dans ce navigateur."); });
 $("#copier").addEventListener("click", async () => { majJson(); try { await navigator.clipboard.writeText($("#json").textContent); toast("Copié. Collez-le dans site-web/config.json du dépôt."); } catch(e){ toast("Sélectionnez le texte et copiez-le (Ctrl/Cmd + C)."); } });
 $("#dl").addEventListener("click", () => { majJson(); toast("Si le téléchargement ne démarre pas, utilisez « Copier le contenu »."); });
 $("#recharger").addEventListener("click", async () => { HM.effacerLocal(); CFG = await chargerAdmin(); remplir(); majJson(); toast("Version en ligne rechargée."); });
