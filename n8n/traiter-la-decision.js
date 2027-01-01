@@ -66,7 +66,7 @@ function recapSejour(d, row, opts) {
   const ligne = (a, b) => `<tr><td style="${tdL}">${a}</td><td style="${td}">${b}</td></tr>`;
   h += ligne('Logement', `<b>${esc(row.bienNom)}</b>`);
   if (row.arrivee && row.depart) h += ligne('Séjour', `du <b>${esc(fLong(row.arrivee))}</b><br>au <b>${esc(fLong(row.depart))}</b>${nuits ? ` <span style="color:#7a7368">(${nuits} nuit${nuits > 1 ? 's' : ''})</span>` : ''}`);
-  if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}, ${esc(d.enfants || 0)} enfant${d.enfants > 1 ? 's' : ''})</span>` : ''}`);
+  if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}${+d.enfants > 0 ? `, ${esc(d.enfants)} enfant${d.enfants > 1 ? 's' : ''}` : ''})</span>` : ''}`);
   const convenu = String((d.adaptation && d.adaptation.conditions) || '').trim();
   if (cond.arrivee) h += ligne(convenu ? 'Horaires habituels' : 'Horaires', `arrivée ${esc(cond.arrivee)}, départ ${esc(cond.depart || '')}`);
   if (convenu) h += ligne('Convenu en plus', `<b>${esc(convenu).replace(/\r?\n/g, '<br>')}</b>`);
@@ -179,7 +179,9 @@ let cfg = {};
 try { const r = $('Lire le modèle de contrat').first().json; if (r && r.content) cfg = JSON.parse(Buffer.from(r.content, 'base64').toString('utf8')); } catch (e) { cfg = {}; }
 let contrat = null;
 const site = siteNet(R.siteUrl);
-const page = (titre, texte, ok) => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titre)}</title></head><body style="margin:0;background:#141618;color:#f6f2ea;font-family:${SERIF}"><div style="max-width:560px;margin:10vh auto;padding:32px;text-align:center"><img src="${site}/assets/mail/logo-vertical-or.png" width="150" alt="Maxine Resort" style="width:150px;height:auto"><h1 style="font-weight:normal;font-size:30px;margin:26px 0 14px">${esc(titre)}</h1><p style="line-height:1.7;color:#ddd;font-size:17px">${texte}</p><p style="color:#8a8378;font-size:13px;margin-top:40px;font-family:${SANS}">${ok ? 'Vous pouvez fermer cette page.' : 'Si vous pensez qu\'il s\'agit d\'une erreur, ouvrez à nouveau le lien depuis le mail le plus récent.'}</p></div></body></html>`;
+/* Typographie : pas de coupure de ligne avant « ? », « ! » ou à l'intérieur des guillemets */
+const typo = h => String(h || '').replace(/« /g, '«&nbsp;').replace(/ »/g, '&nbsp;»').replace(/ \?(?=[\s<]|$)/g, '&nbsp;?').replace(/ !(?=[\s<]|$)/g, '&nbsp;!');
+const page = (titre, texte, ok) => typo( `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titre)}</title></head><body style="margin:0;background:#141618;color:#f6f2ea;font-family:${SERIF}"><div style="max-width:560px;margin:10vh auto;padding:32px;text-align:center"><img src="${site}/assets/mail/logo-vertical-or.png" width="150" alt="Maxine Resort" style="width:150px;height:auto"><h1 style="font-weight:normal;font-size:30px;margin:26px 0 14px">${esc(titre)}</h1><p style="line-height:1.7;color:#ddd;font-size:17px">${texte}</p><p style="color:#8a8378;font-size:13px;margin-top:40px;font-family:${SANS}">${ok ? 'Vous pouvez fermer cette page.' : 'Si vous pensez qu\'il s\'agit d\'une erreur, ouvrez à nouveau le lien depuis le mail le plus récent.'}</p></div></body></html>`);
 const ko = (titre, texte) => [{ json: { valide: false, html: page(titre, texte, false), mails: [], bloque: null } }];
 const action = String(q.a || '');
 const row = rows[0];
@@ -465,4 +467,5 @@ ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message
 } else {
   return ko('Action inconnue', 'Ce lien est incomplet. Utilisez les boutons du mail.');
 }
+mails.forEach(m => { m.html = typo(m.html); });
 return [{ json: { valide: true, ref: row.ref, statut: nouveauStatut, historique: `${row.historique || ''}\n${horodatage} ${action === 'enregistrer' ? 'adaptation' : nouveauStatut}`.trim(), html, mails, bloque, contrat, donnees: JSON.stringify(dOrig) } }];

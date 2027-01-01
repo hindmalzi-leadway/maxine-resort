@@ -66,7 +66,7 @@ function recapSejour(d, row, opts) {
   const ligne = (a, b) => `<tr><td style="${tdL}">${a}</td><td style="${td}">${b}</td></tr>`;
   h += ligne('Logement', `<b>${esc(row.bienNom)}</b>`);
   if (row.arrivee && row.depart) h += ligne('Séjour', `du <b>${esc(fLong(row.arrivee))}</b><br>au <b>${esc(fLong(row.depart))}</b>${nuits ? ` <span style="color:#7a7368">(${nuits} nuit${nuits > 1 ? 's' : ''})</span>` : ''}`);
-  if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}, ${esc(d.enfants || 0)} enfant${d.enfants > 1 ? 's' : ''})</span>` : ''}`);
+  if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}${+d.enfants > 0 ? `, ${esc(d.enfants)} enfant${d.enfants > 1 ? 's' : ''}` : ''})</span>` : ''}`);
   const convenu = String((d.adaptation && d.adaptation.conditions) || '').trim();
   if (cond.arrivee) h += ligne(convenu ? 'Horaires habituels' : 'Horaires', `arrivée ${esc(cond.arrivee)}, départ ${esc(cond.depart || '')}`);
   if (convenu) h += ligne('Convenu en plus', `<b>${esc(convenu).replace(/\r?\n/g, '<br>')}</b>`);
@@ -171,7 +171,7 @@ const hero = heroPour(R.siteUrl, bien);
 /* Un avis se lit mieux sans la lettre qui l'entoure : note, mois du séjour, texte */
 const moisLong = /^\d{4}-\d{2}$/.test(b.mois || '') ? new Date(b.mois + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 const noteAvis = Math.round(Math.max(1, Math.min(5, +b.note || 5)));
-const texteLu = type === 'avis' ? `<p style="${P};margin:0 0 8px;color:#A98B55">${'★'.repeat(noteAvis)}<span style="color:#d8d0c0">${'★'.repeat(5 - noteAvis)}</span>${moisLong ? ` <span style="font-size:14px;color:#7a7368">séjour en ${esc(moisLong)}</span>` : ''}</p><p style="${P};margin:0;white-space:pre-wrap">${esc(message)}</p>` : `<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`;
+const texteLu = type === 'avis' ? `<p style="${P};margin:0 0 8px;color:#A98B55">${'★'.repeat(noteAvis)}<span style="color:#d8d0c0">${'★'.repeat(5 - noteAvis)}</span>${moisLong ? ` <span style="font-size:14px;color:#7a7368">séjour en ${esc(moisLong)}</span>` : ''}</p><p style="${P};margin:0;white-space:pre-wrap">${esc(message)}</p>` : `<p style="${P};margin:0;white-space:pre-wrap">${esc(message || recap)}</p>`;
 const detail = type === 'demande' ? bloc(recapSejour(d, row), 'Votre séjour') : bloc(texteLu, type === 'avis' ? 'Votre avis' : 'Votre message');
 const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande') : bloc(texteLu, type === 'avis' ? 'L\'avis' : 'Le message');
 const cautionDem = +d.caution || 0;
@@ -202,4 +202,7 @@ const mails = [
   { to: R.proprietaireEmail, replyTo: type === 'message' ? email : R.proprietaireEmail, subject: objetSite, html: htmlProprio },
   { to: email, replyTo: R.proprietaireEmail, subject: objetPersonne, html: htmlClient }
 ];
+/* Typographie : pas de coupure de ligne avant « ? », « ! » ou à l'intérieur des guillemets */
+const typo = h => String(h || '').replace(/« /g, '«&nbsp;').replace(/ »/g, '&nbsp;»').replace(/ \?(?=[\s<]|$)/g, '&nbsp;?').replace(/ !(?=[\s<]|$)/g, '&nbsp;!');
+mails.forEach(m => { m.html = typo(m.html); });
 return [{ json: { valide: true, ref, jeton, statut: 'nouvelle', type, bien, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte, recap, donnees: JSON.stringify(d).slice(0, 20000), historique: `${now.toISOString()} reçue`, mails, reponse: { success: true, ref } } }];
