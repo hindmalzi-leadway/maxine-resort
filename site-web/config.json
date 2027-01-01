@@ -189,6 +189,13 @@
           "debut": "2027-08-07",
           "fin": "2027-08-21",
           "note": "Airbnb"
+        },
+        {
+          "debut": "2027-06-10",
+          "fin": "2027-06-16",
+          "note": "Option MR-270101-RSSQ",
+          "option": true,
+          "ref": "MR-270101-RSSQ"
         }
       ],
       "persInclus": 4,
