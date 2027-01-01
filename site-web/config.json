@@ -108,6 +108,13 @@
           "debut": "2027-07-18",
           "fin": "2027-07-24",
           "note": "perso"
+        },
+        {
+          "debut": "2027-11-08",
+          "fin": "2027-11-14",
+          "note": "Option MR-270101-KPAI",
+          "option": true,
+          "ref": "MR-270101-KPAI"
         }
       ],
       "persInclus": 6,
