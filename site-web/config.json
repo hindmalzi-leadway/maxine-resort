@@ -108,13 +108,6 @@
           "debut": "2027-07-18",
           "fin": "2027-07-24",
           "note": "perso"
-        },
-        {
-          "debut": "2027-02-10",
-          "fin": "2027-02-21",
-          "note": "Option MR-270101-KCZX",
-          "option": true,
-          "ref": "MR-270101-KCZX"
         }
       ],
       "persInclus": 6,

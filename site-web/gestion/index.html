@@ -128,7 +128,6 @@ header .admin-brand{width:160px;height:42px;object-fit:contain;flex-shrink:0} he
         <label>BIC (pour les virements hors Europe)<input type="text" id="p-bic" placeholder="GEBABEBB"></label>
         <label>Numéro Wero (téléphone international)<input type="tel" id="p-wero" placeholder="+32 4.. .. .. .."></label>
         <label>Modèle de communication<input type="text" id="p-comm" placeholder="{nom} {arrivee} {depart}"></label>
-        <label>Moyens acceptés sur place pour le solde et la caution<input type="text" id="p-surplace" placeholder="Virement ou espèces à l'arrivée"></label>
       </div>
       <p class="aide">Dans le modèle de communication, {nom} = nom de famille du client, {arrivee} et {depart} = dates du séjour, {bien} = nom de la maison.</p>
       <h3 style="margin-top:1.4rem">Le bailleur, pour le contrat de location</h3>
@@ -326,8 +325,8 @@ async function traiterSignature(fichier) {
 }
 document.addEventListener("change", e => { if (e.target && e.target.id === "p-sig-fichier" && e.target.files[0]) traiterSignature(e.target.files[0]).catch(err => { $("#p-sig-apercu").textContent = err.message || "Photo illisible."; }); });
 document.addEventListener("click", e => { if (e.target && e.target.id === "p-sig-effacer") { SIG = { b64: "", dim: null }; apercuSignature(); } });
-function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", surPlace:$("#p-surplace").value.trim(), bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() }, signature:SIG.b64, signatureDim:SIG.dim }; }
-function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-surplace").value=pm.surPlace||""; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; SIG = { b64: pm.signature||"", dim: pm.signatureDim||null }; apercuSignature(); }
+function lirePaiement() { return { titulaire:$("#p-titulaire").value.trim(), iban:$("#p-iban").value.replace(/\s+/g,"").toUpperCase(), bic:$("#p-bic").value.trim().toUpperCase(), wero:$("#p-wero").value.trim(), communication:$("#p-comm").value.trim() || "{nom} {arrivee} {depart}", bailleur:$("#p-bailleur").value.trim(), passeport:$("#p-passeport").value.trim(), adresses:{ villa:$("#p-adr-villa").value.trim(), appartement:$("#p-adr-appartement").value.trim() }, signature:SIG.b64, signatureDim:SIG.dim }; }
+function afficherPaiement(pm) { pm = pm || {}; $("#p-titulaire").value=pm.titulaire||""; $("#p-iban").value=pm.iban||""; $("#p-bic").value=pm.bic||""; $("#p-wero").value=pm.wero||""; $("#p-comm").value=pm.communication||"{nom} {arrivee} {depart}"; $("#p-bailleur").value=pm.bailleur||""; $("#p-passeport").value=pm.passeport||""; const ad=pm.adresses||{}; $("#p-adr-villa").value=ad.villa||""; $("#p-adr-appartement").value=ad.appartement||""; SIG = { b64: pm.signature||"", dim: pm.signatureDim||null }; apercuSignature(); }
 async function chargerPaiement() {
   const t = cleMemorisee(), etat = $("#p-etat"); afficherPaiement({});
   if (!cleValide(t)) { etat.textContent = "Entrez votre clé pour voir ces coordonnées."; return; }
