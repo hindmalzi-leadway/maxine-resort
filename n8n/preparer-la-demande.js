@@ -67,7 +67,9 @@ function recapSejour(d, row, opts) {
   h += ligne('Logement', `<b>${esc(row.bienNom)}</b>`);
   if (row.arrivee && row.depart) h += ligne('Séjour', `du <b>${esc(fLong(row.arrivee))}</b><br>au <b>${esc(fLong(row.depart))}</b>${nuits ? ` <span style="color:#7a7368">(${nuits} nuit${nuits > 1 ? 's' : ''})</span>` : ''}`);
   if (row.personnes) h += ligne('Voyageurs', `${esc(row.personnes)}${d.adultes != null ? ` <span style="color:#7a7368">(${esc(d.adultes)} adulte${d.adultes > 1 ? 's' : ''}, ${esc(d.enfants || 0)} enfant${d.enfants > 1 ? 's' : ''})</span>` : ''}`);
-  if (cond.arrivee) h += ligne('Horaires', `arrivée ${esc(cond.arrivee)}, départ ${esc(cond.depart || '')}`);
+  const convenu = String((d.adaptation && d.adaptation.conditions) || '').trim();
+  if (cond.arrivee) h += ligne(convenu ? 'Horaires habituels' : 'Horaires', `arrivée ${esc(cond.arrivee)}, départ ${esc(cond.depart || '')}`);
+  if (convenu) h += ligne('Convenu en plus', `<b>${esc(convenu).replace(/\r?\n/g, '<br>')}</b>`);
   h += ligne('Contact', `${esc(row.nom)}<br><a href="mailto:${esc(row.email)}" style="color:#A98B55;text-decoration:none">${esc(row.email)}</a>${row.tel ? '<br>' + esc(row.tel) : ''}`);
   if (d.message) h += ligne('Message', `<i>${esc(d.message).replace(/\n/g, '<br>')}</i>`);
   h += `</table>`;
