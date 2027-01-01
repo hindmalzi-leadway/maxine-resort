@@ -1,6 +1,14 @@
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
 const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/(^| )1 (?=[a-zéû])/, '$11er '); };
+/* Dates courtes pour les phrases : « du 8 au 15 novembre 2027 » */
+const qd = (a, b) => {
+  const f = (iso, o) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)).replace(/^1 /, '1er ');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return '';
+  const fin = f(b, { day: 'numeric', month: 'long', year: 'numeric' });
+  const deb = a.slice(0, 7) === b.slice(0, 7) ? f(a, { day: 'numeric' }).replace(/^1$/, '1er') : a.slice(0, 4) === b.slice(0, 4) ? f(a, { day: 'numeric', month: 'long' }) : f(a, { day: 'numeric', month: 'long', year: 'numeric' });
+  return `du ${deb} au ${fin}`;
+};
 /* Charte du site : charbon #141618, doré #C8A868, sable #F6F2EA. Mise en page en tableaux pour Gmail / Outlook / Apple Mail. */
 const SERIF = "Georgia,'Times New Roman',serif", SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 const P = 'margin:0 0 16px;font-family:' + SERIF + ';font-size:16px;line-height:1.65;color:#2a2c2e';
@@ -64,7 +72,7 @@ function recapSejour(d, row, opts) {
   if (d.message) h += ligne('Message', `<i>${esc(d.message).replace(/\n/g, '<br>')}</i>`);
   h += `</table>`;
   if (est.surDemande) {
-    h += p(`<b>Prix : sur demande pour ces dates</b> (à préciser par le propriétaire).`).replace('margin:0 0 16px', 'margin:16px 0 0');
+    h += p(`<b>Prix : sur demande pour ces dates</b>.`).replace('margin:0 0 16px', 'margin:16px 0 0');
   } else if (total > 0) {
     h += `<p style="margin:22px 0 10px;font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#A98B55">Détail des coûts</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
     const l = (a, b, gras) => `<tr><td style="${td}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + a + '</b>' : a}</td><td style="${tdR}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + b + '</b>' : b}</td></tr>`;
@@ -81,7 +89,7 @@ function recapSejour(d, row, opts) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, restituée après l'état des lieux</span>`, eur(caution));
+    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
@@ -89,7 +97,12 @@ function recapSejour(d, row, opts) {
 function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
-  return p(`<b>Le solde de ${eur(solde)}</b>${caution > 0 ? ` et <b>la caution de ${eur(caution)}</b>` : ''} se règle${caution > 0 ? 'nt ensemble' : ''} par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}.${caution > 0 ? ' La caution vous est restituée après l\'état des lieux de sortie.' : ''}${cond.annulationJours ? ` Annulation : remboursement intégral jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant, ensuite l'acompte reste acquis` : ''}.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
+  const delai = cond.soldeJours ? `au plus tard <b>${esc(cond.soldeJours)} jours avant votre arrivée</b>` : '<b>avant votre arrivée</b>';
+  let t = caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
+  let h = p(t);
+  if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
+  if (cond.texteLibre) h += p(esc(cond.texteLibre));
+  return h;
 }
 /* Données du contrat, assemblées au moment où le propriétaire accepte la demande */
 function donneesContrat(row, d, pm, cfg, communication) {
@@ -151,6 +164,24 @@ const action = String(q.a || '');
 const row = rows[0];
 if (!row) return ko('Demande introuvable', 'Cette référence ne correspond à aucune demande.');
 if (!q.j || String(q.j) !== String(row.jeton)) return ko('Lien non valide', 'Ce lien ne correspond pas à la demande. Utilisez les boutons du mail reçu.');
+/* Avis : page de relecture (publier), puis mise en ligne (publier_ok) */
+if (row.type === 'avis') {
+  let a = {}; try { a = JSON.parse(row.donnees || '{}'); } catch (e) { a = {}; }
+  const qui = String(row.nom || '').trim(), texte = String(a.message || '').trim(), n = Math.round(Math.max(1, Math.min(5, +a.note || 5)));
+  const mois = /^\d{4}-\d{2}$/.test(a.mois || '') ? a.mois : String(row.createdAt || new Date().toISOString()).slice(0, 7);
+  const url = `${site}/${row.bien === 'appartement' ? 'piles' : 'alicante'}`;
+  if (row.statut === 'publie') return ko('Déjà en ligne', `L'avis de ${esc(qui)} est déjà sur le site. Pour le modifier ou l'enlever, passez par l'espace propriétaires, onglet Avis.`);
+  if (!['publier', 'publier_ok'].includes(action)) return ko('Action inconnue', 'Utilisez le bouton du mail.');
+  if (!['villa', 'appartement'].includes(row.bien) || !texte) return ko('Avis incomplet', 'Il manque la maison ou le texte. Ajoutez cet avis depuis l\'espace propriétaires, onglet Avis.');
+  if (action === 'publier') {
+    const b0 = String($('Clic du propriétaire').first().json.webhookUrl || '').split('?')[0] || String(R.decisionUrl || '');
+    const ok = `${b0}?ref=${encodeURIComponent(row.ref)}&j=${row.jeton}&a=publier_ok`;
+    return [{ json: { valide: false, html: page('Publier cet avis ?', `<span style="color:#C8A868">${'★'.repeat(n)}</span><span style="color:#4a4d50">${'★'.repeat(5 - n)}</span><br><i>${esc(texte).replace(/\n/g, '<br>')}</i><br>${esc(qui)}, ${esc(row.bienNom)}<br><a href="${ok}" style="display:inline-block;margin-top:22px;padding:14px 26px;background:#C8A868;color:#141618;text-decoration:none;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;border-radius:3px">Oui, publier</a>`, true), mails: [], bloque: null } }];
+  }
+  const pr = qui.split(/\s+/)[0];
+  const merci = { to: row.email, replyTo: R.proprietaireEmail, subject: 'Votre avis est en ligne', html: enveloppe({ siteUrl: R.siteUrl, ref: row.ref, hero: heroPour(R.siteUrl, row.bien), titre: 'Votre avis est en ligne', sujet: 'Votre avis', apercu: 'Merci d\'avoir pris le temps de l\'écrire.', corps: p(`Bonjour ${esc(pr)},`) + p(`Votre avis est maintenant sur <a href="${url}" style="color:#A98B55">la page de ${esc(row.bienNom)}</a>. Merci d'avoir pris le temps de l'écrire.`) + signature(R.nomHote) }) };
+  return [{ json: { valide: true, ref: row.ref, statut: 'publie', historique: `${row.historique || ''}\n${new Date().toISOString()} publie`.trim(), html: page('C\'est publié', `L'avis de <b>${esc(qui)}</b> sera <a href="${url}" style="color:#C8A868">sur le site</a> d'ici deux minutes environ. Pour le modifier ou l'enlever, passez par l'espace propriétaires, onglet Avis.`, true), mails: [merci], bloque: { ref: row.ref, avis: { bien: row.bien, nom: qui, mois, note: n, source: 'Séjour en direct', texte } }, contrat: null, donnees: row.donnees } }];
+}
 if (row.type !== 'demande') return ko('Rien à décider', 'Ce message n\'est pas une demande de séjour : répondez simplement par mail.');
 const statut = String(row.statut || 'nouvelle');
 const nom = row.nom || '', prenom = nom.split(/\s+/)[0];
@@ -201,8 +232,11 @@ if (ad) {
   if (ad.personnes) { row.personnes = ad.personnes; d.personnes = ad.personnes; delete d.adultes; delete d.enfants; }
 }
 const cond = d.conditions || {}, est = d.estimation || {};
+/* Le site n'envoie pas le remboursement partiel : on le reprend dans les conditions publiées. */
+if (cond.annulationJours && cond.annulationPartielleJours == null && cfg.conditions) { cond.annulationPartielleJours = cfg.conditions.annulationPartielleJours; cond.annulationPartiellePct = cfg.conditions.annulationPartiellePct; }
+d.conditions = cond;
 const total = +row.total || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte);
-const quand = row.arrivee && row.depart ? `du ${fLong(row.arrivee)} au ${fLong(row.depart)}` : '';
+const quand = qd(row.arrivee, row.depart);
 const hero = heroPour(R.siteUrl, row.bien);
 const base = String($('Clic du propriétaire').first().json.webhookUrl || '').split('?')[0] || String(R.decisionUrl || '');
 const lien = a => `${base}?ref=${encodeURIComponent(row.ref)}&j=${row.jeton}&a=${a}`;
@@ -215,9 +249,9 @@ const aPm = !!(pm.iban && pm.titulaire);
 const preSigne = !!(pm.signature && pm.bailleur);
 const version = (d.adaptation && d.adaptation.version) || 1;
 const nomFichierProprio = `Contrat ${row.ref} ${nom} - version ${version}.pdf`.replace(/[\\/:*?"<>|]/g, '');
-const avertissements = () => (!aPm && acompte > 0 ? p(`<span style="color:#b00020"><b>Attention :</b> aucune coordonnée bancaire n'est enregistrée dans l'espace propriétaires (${esc(site)}/gestion/, carte « Coordonnées de paiement »). Le contrat et le mail au client n'auront pas d'IBAN.</span>`) : '')
+const avertissements = () => (!aPm && acompte > 0 ? p(`<span style="color:#b00020"><b>Attention :</b> aucune coordonnée bancaire n'est enregistrée dans l'espace propriétaires (${esc(site)}/gestion/, carte « Coordonnées de paiement »). Le contrat et le mail partiront sans IBAN.</span>`) : '')
   + (!pm.bailleur || !(pm.adresses || {})[row.bien] ? p(`<span style="color:#b00020"><b>Contrat :</b> le nom du bailleur, le passeport ou l'adresse du logement ne sont pas encore remplis dans l'espace propriétaires (carte « Coordonnées de paiement », partie « Le bailleur »). Le contrat a des blancs à cet endroit.</span>`) : '')
-  + (!pm.signature ? note('Votre signature n\'est pas encore enregistrée dans l\'espace propriétaires : le contrat part sans signature du bailleur.') : '');
+  + (!pm.signature ? note('Votre signature n\'est pas encore dans l\'espace propriétaires, donc le contrat part sans elle.') : '');
 const resumeAdaptation = () => {
   if (!ad) return '';
   const l = [];
@@ -226,18 +260,17 @@ const resumeAdaptation = () => {
   if (ad.caution != null) l.push(`Caution : <b>${eur(d.caution)}</b>`);
   if (ad.personnes) l.push(`Voyageurs : <b>${esc(ad.personnes)}</b> (le contrat a une ligne par voyageur)`);
   if (ad.conditions) l.push(`Conditions particulières ajoutées au contrat :<br><i>${esc(ad.conditions).replace(/\n/g, '<br>')}</i>`);
-  if (ad.message) l.push(`Mot pour le client :<br><i>${esc(ad.message).replace(/\n/g, '<br>')}</i>`);
+  if (ad.message) l.push(`Votre mot pour ${esc(prenom)} :<br><i>${esc(ad.message).replace(/\n/g, '<br>')}</i>`);
   return l.length ? bloc(l.map(x => `<p style="${P};margin:0 0 8px;font-size:15px">${x}</p>`).join(''), 'Vos adaptations') : '';
 };
-const boutonsVerif = () => `<div style="margin:6px 0 10px">${btn(lien('envoyer'), 'Tout est bon : envoyer au client')}${btn(lien('adapter'), 'Adapter le contrat', true)}</div>`;
-const boutonLiberer = () => p('Le client ne donne plus de nouvelles ou renonce ? Ce bouton retire l\'option : les dates redeviennent libres sur le site et le client reçoit un mot poli.')
+const boutonsVerif = () => `<div style="margin:6px 0 10px">${btn(lien('envoyer'), `Envoyer à ${esc(prenom)}`)}${btn(lien('adapter'), 'Adapter le contrat', true)}</div>`;
+const boutonLiberer = () => p(`Si ${esc(prenom)} ne donne plus de nouvelles ou ne vient plus, retirez l'option. Les dates redeviennent libres sur le site et ${esc(prenom)} reçoit un mot poli.`)
   + `<div style="margin:6px 0 18px">${btn(lien('liberer'), 'Retirer l\'option', true)}</div>`;
-const mailVerification = (titre, intro) => ({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] À vérifier : contrat de ${nom}, version ${version} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre, sujet: 'Contrat à vérifier', pied: 'Mail automatique du site. ', apercu: 'Vérifiez le contrat joint, puis envoyez-le au client ou adaptez-le.', corps:
+const mailVerification = (titre, intro) => ({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Contrat à relire : ${nom}, ${quand}${version > 1 ? ` (version ${version})` : ''}`, html: env({ kicker: 'Espace propriétaires', titre, sujet: 'Contrat à relire', pied: 'Envoyé par le site. ', apercu: `Relisez le contrat joint avant de l'envoyer à ${prenom}.`, corps:
   p(intro)
-  + p(`<b>Ouvrez le contrat joint</b> (« ${esc(nomFichierProprio)} »)${version > 1 ? `. C'est la <b>version ${version}</b> : elle remplace les précédentes, seule celle-ci peut partir chez le client.` : ''}`)
-  + p('Vérifiez que tout est en ordre : dates, voyageurs, montants, acompte, caution. Ensuite :')
+  + p(`Le contrat est en pièce jointe. Regardez surtout les dates, le nombre de voyageurs et les montants.${version > 1 ? ` Cette <b>version ${version}</b> remplace les précédentes.` : ''}`)
   + boutonsVerif()
-  + note('« Envoyer au client » : il reçoit le contrat et les coordonnées bancaires pour l\'acompte. « Adapter » : une page s\'ouvre pour changer le prix, l\'acompte, la caution, ajouter une condition particulière au contrat ou un mot pour le client ; vous recevez ensuite un nouveau contrat à vérifier.')
+  + note(`Si tout est bon, envoyez-le : ${esc(prenom)} le reçoit avec vos coordonnées bancaires. Sinon, adaptez-le : vous pouvez changer le prix, l'acompte ou la caution, et ajouter une condition ou un mot. Vous recevrez alors le nouveau contrat à relire.`)
   + resumeAdaptation() + avertissements()
   + bloc(recapSejour(d, row), 'Le séjour') + boutonLiberer() }) });
 const mailsValidationClient = () => {
@@ -248,59 +281,58 @@ const mailsValidationClient = () => {
     const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(epc);
     paiement = bloc(`<p style="${P};margin:0 0 12px;font-size:19px;color:#141618"><b>Acompte à verser : ${eur(acompte)}</b> <span style="font-size:14px;color:#7a7368">(${esc(cond.acomptePct || 30)} % du séjour)</span></p>
 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="${tdP}">Titulaire</td><td style="${tdV}">${esc(pm.titulaire)}</td></tr><tr><td style="${tdP}">IBAN</td><td style="${tdV}"><b>${esc(pm.iban.replace(/(.{4})/g, '$1 ').trim())}</b></td></tr>${pm.bic ? `<tr><td style="${tdP}">BIC</td><td style="${tdV}">${esc(pm.bic)}</td></tr>` : ''}<tr><td style="${tdP}">Communication</td><td style="${tdV}"><b>${esc(communication)}</b></td></tr></table>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Depuis votre application bancaire, vous pouvez aussi scanner ce QR code : le virement SEPA arrive pré-rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, même communication.` : ''}</p></td><td width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, 'Règlement de l\'acompte');
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Vous pouvez aussi scanner ce QR code avec votre application bancaire : le virement est déjà rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, avec la même communication.` : ''}</p></td><td width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, 'Règlement de l\'acompte');
   } else if (acompte > 0) {
-    paiement = bloc(`<p style="${P};margin:0"><b>Acompte à verser : ${eur(acompte)}</b> (${esc(cond.acomptePct || 30)} % du séjour). ${esc(R.nomHote)} vous envoie les coordonnées de virement dans un mail séparé.</p>`, 'Règlement de l\'acompte');
+    paiement = bloc(`<p style="${P};margin:0"><b>Acompte à verser : ${eur(acompte)}</b> (${esc(cond.acomptePct || 30)} % du séjour). Je vous envoie les coordonnées de virement dans un autre mail.</p>`, 'Règlement de l\'acompte');
   } else {
-    paiement = bloc(`<p style="${P};margin:0">Le prix de ce séjour est fixé sur demande : ${esc(R.nomHote)} vous précise le montant et l'acompte dans un mail séparé.</p>`, 'Tarif');
+    paiement = bloc(`<p style="${P};margin:0">Pour ces dates, le prix est sur demande. Je vous envoie le montant et l'acompte dans un autre mail.</p>`, 'Tarif');
   }
   const signeur = pm.bailleur ? esc(pm.bailleur) : '';
   const etape = (n, h) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px"><tr><td width="38" style="vertical-align:top"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:#141618;color:#C8A868;text-align:center;font-family:${SERIF};font-size:15px">${n}</div></td><td style="vertical-align:top;font-family:${SERIF};font-size:16px;line-height:1.6;color:#2a2c2e">${h}</td></tr></table>`;
   const etapes = bloc(
-    (acompte > 0 ? etape(1, `<b>Versez l'acompte de</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(acompte)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${esc(cond.acomptePct || 30)} % du séjour, par virement ou Wero : les coordonnées sont juste en dessous, et aussi dans le contrat.</span>`) : '')
-    + etape(acompte > 0 ? 2 : 1, `<b>Signez le contrat de location joint à ce mail</b> <span style="font-family:${SANS};font-size:13px;color:#7a7368">(pièce jointe PDF « Contrat de location ${esc(row.ref)} »)</span>.<br>Il est déjà rempli avec toutes les informations de votre séjour${preSigne ? ` et <b>déjà signé par ${signeur}</b>` : ''}. Il vous suffit d'indiquer votre numéro de passeport et votre adresse, de le signer avec la mention « Lu et approuvé », puis de nous le renvoyer en répondant à ce mail (une photo ou un scan suffit).`)
-    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Vos dates sont bloquées pour vous « en option » : nous les gardons pour vous et ne les proposons plus à personne d'autre en attendant votre acompte. Dès qu'il est reçu, la réservation devient définitive et vous recevez votre confirmation.</p>`,
+    (acompte > 0 ? etape(1, `<b>Versez l'acompte de</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(acompte)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${esc(cond.acomptePct || 30)} % du séjour, par virement${pm.wero ? ' ou par Wero' : ''}. Les coordonnées sont juste en dessous.</span>`) : '')
+    + etape(acompte > 0 ? 2 : 1, `<b>Signez le contrat joint à ce mail.</b><br>Il est déjà rempli${preSigne ? ` et <b>signé par ${signeur}</b>` : ''}. Ajoutez votre numéro de passeport et votre adresse, écrivez « Lu et approuvé », signez, puis renvoyez-le-moi en réponse à ce mail. Une photo suffit.`)
+    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Vos dates sont en option : je les garde pour vous et personne d'autre ne peut les demander. Dès que votre acompte arrive, je vous confirme la réservation.</p>`,
     'Pour confirmer votre réservation');
-  const mot = ad && ad.message ? bloc(`<p style="${P};margin:0;font-style:italic">${esc(ad.message).replace(/\n/g, '<br>')}</p>`, `Un mot de ${esc(R.nomHote)}`) : '';
-  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: `Votre contrat de location et l'acompte pour ${row.bienNom}`, html: env({ hero, titre: `Votre contrat et l'acompte, ${esc(prenom)}`, sujet: 'Contrat et acompte', apercu: `Acompte de ${eur(acompte)} à verser et contrat de location en pièce jointe.`, corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`Comme promis, voici de quoi confirmer votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)}. Il reste deux petites étapes :`)
-    + mot + etapes + paiement + bloc(recapSejour(d, row), 'Votre séjour')
-    + modalitesSolde(d, pm, total, acompte) + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Contrat envoyé à ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', pied: 'Mail automatique du site. ', corps:
-    p(`Le contrat de location (version ${version}, copie jointe) et les coordonnées bancaires viennent de partir chez <b>${esc(nom)}</b>${acompte > 0 ? `, avec un acompte de <b>${eur(acompte)}</b> à verser` : ''}.`)
+  const mot = ad && ad.message ? bloc(`<p style="${P};margin:0;font-style:italic">${esc(ad.message).replace(/\n/g, '<br>')}</p>`, 'Un mot pour vous') : '';
+  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: `Votre contrat pour ${row.bienNom}, ${quand}`, html: env({ hero, titre: 'Votre contrat est prêt', sujet: 'Contrat et acompte', apercu: acompte > 0 ? `Le contrat est en pièce jointe, et l'acompte est de ${eur(acompte)}.` : 'Le contrat est en pièce jointe.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`Voici le contrat pour votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)}.`)
+    + mot + p(acompte > 0 ? 'Il vous reste deux choses à faire :' : 'Il vous reste à le signer :') + etapes + paiement + bloc(recapSejour(d, row), 'Votre séjour')
+    + modalitesSolde(d, pm, total, acompte) + p('Une question ? Répondez à ce mail.') + signature(R.nomHote) }) });
+  mails.push({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Contrat envoyé à ${nom}, ${quand}`, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', pied: 'Envoyé par le site. ', corps:
+    p(`<b>${esc(nom)}</b> vient de recevoir le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour un acompte de <b>${eur(acompte)}</b>` : ''}. Votre copie du contrat est en pièce jointe.`)
     + bloc(recapSejour(d, row), 'Le séjour')
-    + p('Quand le virement de l\'acompte est arrivé sur votre compte, cliquez ici : le client reçoit sa confirmation avec le détail de ce qu\'il reste à payer, et les dates sont bloquées sur le site.')
-    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'Acompte reçu : confirmer le séjour')}</div>`
-    + p('Pas d\'acompte reçu dans les délais, ou le client renonce ? Retirez l\'option : les dates redeviennent libres sur le site et le client reçoit un mot poli.')
-    + `<div style="margin:6px 0 18px">${btn(lien('liberer'), 'Retirer l\'option', true)}</div>` }) });
+    + p(`Quand l'acompte est sur votre compte, cliquez sur le bouton : ${esc(prenom)} reçoit sa confirmation et les dates sont bloquées sur le site.`)
+    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'J\'ai reçu l\'acompte')}</div>`
+    + boutonLiberer() }) });
 };
 if (action === 'accepter') {
-  if (statut === 'a_verifier') return ko('Déjà accepté', `La demande de ${esc(nom)} est acceptée : le contrat attend votre vérification dans votre boîte mail (« À vérifier : contrat de ${esc(nom)} »).`);
+  if (statut === 'a_verifier') return ko('Déjà accepté', `La demande de ${esc(nom)} est acceptée : le contrat est dans votre boîte mail, à relire.`);
   if (statut === 'acceptee') return ko('Déjà accepté', `La demande de ${esc(nom)} a déjà été acceptée et le contrat est parti.`);
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé (acompte reçu).`);
-  if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez directement au client.`);
+  if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez à ${esc(prenom)}.`);
   nouveauStatut = 'a_verifier';
   { const f = new Date(row.depart + 'T12:00:00Z'); f.setUTCDate(f.getUTCDate() - 1); bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: f.toISOString().slice(0, 10), note: `Option ${row.ref}`, ref: row.ref, option: true } : null; }
   contrat = donneesContrat(row, d, pm, cfg, communication);
-  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Bonne nouvelle : ${row.bienNom} est disponible ${quand}`, html: env({ hero, titre: `Bonne nouvelle, ${esc(prenom)} : c'est disponible`, sujet: 'Bonne nouvelle', apercu: `${row.bienNom} vous attend ${quand}. Votre contrat et les coordonnées pour l'acompte arrivent très vite.`, corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est disponible ${esc(quand)} pour ${esc(row.personnes)} voyageur${row.personnes > 1 ? 's' : ''}, et nous serons heureux de vous y accueillir.`)
-    + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">Pour réserver, un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> est demandé, soit :</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(acompte)}</p>` : '')
-      + `<p style="${P};margin:0">Vous allez recevoir <b>dans un second mail</b> votre <b>contrat de location</b> (en PDF, déjà rempli) et les <b>coordonnées bancaires</b> pour verser l'acompte. ${esc(R.nomHote)} relit le contrat avant de vous l'envoyer : comptez quelques heures, au plus tard le lendemain.</p>`
-      + `<p style="${P};margin:14px 0 0"><b>Vos dates sont dès maintenant bloquées pour vous, « en option ».</b> Cela veut dire que nous les gardons pour vous et ne les proposons plus à personne d'autre en attendant votre acompte. Dès qu'il est reçu, la réservation devient définitive.</p>`
-      + `<p style="margin:10px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Inutile de faire un virement avant ce second mail : il contient les coordonnées exactes et la communication à indiquer.</p>`, 'La suite')
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Bonne nouvelle, ${row.bienNom} est libre ${quand}`, html: env({ hero, titre: `Bonne nouvelle ${esc(prenom)}, c'est libre`, sujet: 'Bonne nouvelle', apercu: 'Je garde vos dates et je vous envoie le contrat très vite.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est libre ${esc(quand)}, et ce sera un plaisir de vous y accueillir.`)
+    + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">Pour réserver, je vous demande un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> :</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(acompte)}</p>` : '')
+      + `<p style="${P};margin:0">Je relis votre <b>contrat</b> et je vous l'envoie dans un second mail, avec les <b>coordonnées bancaires</b>. Comptez quelques heures, au plus tard demain.</p>`
+      + `<p style="${P};margin:14px 0 0">En attendant, <b>vos dates sont en option</b> : je les garde pour vous et personne d'autre ne peut les demander. La réservation est définitive dès que l'acompte est arrivé.</p>`
+      + (acompte > 0 ? `<p style="margin:10px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Attendez ce second mail avant de faire le virement : vous y trouverez l'IBAN et la communication à indiquer.</p>` : ''), 'La suite')
     + bloc(recapSejour(d, row), 'Votre séjour')
-    + p('Une question ? Répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version 1`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. Le client vient de recevoir un premier mail : c'est disponible, l'acompte est de <b>${eur(acompte)}</b>, et le contrat arrive. <b>Le contrat ne part chez lui qu'après votre clic.</b> Sur le site, ces dates apparaissent déjà « en option » : plus personne ne peut les demander en attendant l'acompte.`));
-  html = page('C\'est noté', `<b>${esc(nom)}</b> vient d'apprendre que c'est disponible${acompte > 0 ? `, avec l'acompte de ${eur(acompte)}` : ''}. Le contrat vous attend dans votre boîte mail : vérifiez-le, puis cliquez sur « Envoyer au client » ou « Adapter ».`, true);
+    + p('Une question ? Répondez à ce mail.') + signature(R.nomHote) }) });
+  mails.push(mailVerification(`Le contrat de ${esc(nom)} est à relire`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. ${esc(prenom)} sait que c'est libre${acompte > 0 ? `, que l'acompte est de <b>${eur(acompte)}</b>` : ''} et que le contrat arrive. <b>Il ne part que quand vous cliquez sur « Envoyer ».</b> Sur le site, les dates sont déjà en option.`));
+  html = page('C\'est noté', `<b>${esc(nom)}</b> vient de recevoir la bonne nouvelle${acompte > 0 ? `, avec le montant de l'acompte (${eur(acompte)})` : ''}. Le contrat est dans votre boîte mail : relisez-le, puis envoyez-le ou adaptez-le.`, true);
 } else if (action === 'adapter' || action === 'enregistrer') {
-  if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez directement au client (répondez à son mail).`);
+  if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez à ${esc(prenom)}.`);
   if (statut !== 'a_verifier') return ko('Pas encore accepté', 'Acceptez d\'abord la demande depuis le premier mail.');
   if (action === 'enregistrer') {
     if (erreurForm) return ko('Montant non compris', erreurForm);
     nouveauStatut = 'a_verifier';
     contrat = donneesContrat(row, d, pm, cfg, communication);
-    mails.push(mailVerification(`Contrat à vérifier · ${esc(nom)} · version ${version}`, `Vos changements sont enregistrés. Voici la <b>version ${version} du contrat</b> pour <b>${esc(nom)}</b>. Il ne part chez le client qu'après votre clic.`));
-    html = page('C\'est enregistré', `La version ${version} du contrat vous attend dans votre boîte mail (« À vérifier : contrat de ${esc(nom)}, version ${version} »). Vérifiez-le, puis cliquez sur « Envoyer au client », ou adaptez-le encore.`, true);
+    mails.push(mailVerification(`Le nouveau contrat de ${esc(nom)}`, `Vos changements sont enregistrés. <b>Le contrat ne part que quand vous cliquez sur « Envoyer ».</b>`));
+    html = page('C\'est enregistré', `La version ${version} du contrat est dans votre boîte mail. Relisez-la, puis envoyez-la ou adaptez-la encore.`, true);
   } else {
   /* Formulaire d'adaptation */
   const estO = dOrig.estimation || {};
@@ -313,9 +345,9 @@ ${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', 
 ${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.')}
 ${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Versée avec le solde, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
-${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
+${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
 <button type="submit" style="width:100%;padding:15px;border:0;background:#C8A868;color:#141618;font-family:${SANS};font-size:14px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Enregistrer et revoir le contrat</button></form>
-<p style="color:#8a8378;font-size:13px;line-height:1.6;margin-top:26px;font-family:${SANS}">Rien ne part chez le client ici : vous recevez un nouveau contrat à vérifier, avec les mêmes boutons. Pour changer le texte habituel du contrat (articles, conditions générales), passez par l'espace propriétaires, onglet de chaque logement.</p></div></body></html>`;
+<p style="color:#8a8378;font-size:13px;line-height:1.6;margin-top:26px;font-family:${SANS}">Rien ne part encore : vous recevez d'abord le nouveau contrat à relire. Pour changer le texte habituel du contrat (articles, conditions générales), passez par l'espace propriétaires, onglet de chaque logement.</p></div></body></html>`;
   return [{ json: { valide: false, html: formHtml, mails: [], bloque: null } }];
   }
 } else if (action === 'envoyer') {
@@ -324,50 +356,50 @@ ${zone('message', 'Un mot pour le client (dans le mail)', (ad && ad.message) || 
   nouveauStatut = 'acceptee';
   contrat = donneesContrat(row, d, pm, cfg, communication);
   mailsValidationClient();
-  html = page('Contrat envoyé', `Le contrat et les coordonnées bancaires sont partis chez <b>${esc(nom)}</b>${acompte > 0 ? ` (acompte de ${eur(acompte)})` : ''}. Vous recevez une copie avec le bouton « Acompte reçu » à cliquer quand le virement arrive.`, true);
+  html = page('Contrat envoyé', `<b>${esc(nom)}</b> a reçu le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour un acompte de ${eur(acompte)}` : ''}. Vous avez une copie dans votre boîte mail, avec le bouton à cliquer quand l'acompte arrive.`, true);
 } else if (action === 'refuser') {
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a déjà été refusée.`);
-  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez directement au client.`);
+  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
   if (statut === 'a_verifier' || statut === 'acceptee') bloque = { bien: row.bien, ref: row.ref, retirer: true };
   nouveauStatut = 'refusee';
-  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre demande pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Pas ces dates-là, malheureusement', sujet: 'Votre demande', apercu: 'Ces dates ne sont pas possibles, mais parlons-en.', corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre demande pour <b>${esc(row.bienNom)}</b> ${esc(quand)}. Malheureusement, nous ne pouvons pas vous accueillir sur ces dates.`)
-    + p(`Si vos dates sont souples, répondez à ce mail : nous regardons volontiers ce qui est possible autour, ou dans notre autre maison.`) + signature(R.nomHote) }) });
-  html = page('Demande refusée', `${esc(nom)} vient de recevoir un mot pour lui dire que ces dates ne sont pas possibles.${bloque ? ' L\'option sur ces dates est retirée du site.' : ''}`, true);
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre demande pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Ces dates ne sont pas possibles', sujet: 'Votre demande', apercu: 'Si vos dates peuvent bouger, dites-le-moi.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre demande. Malheureusement, je ne peux pas vous accueillir à <b>${esc(row.bienNom)}</b> ${esc(quand)}.`)
+    + p(`Si vos dates peuvent bouger, dites-le-moi : je regarde ce qui est libre juste avant ou juste après, ou dans notre autre maison.`) + signature(R.nomHote) }) });
+  html = page('Demande refusée', `${esc(nom)} vient de recevoir un mot poli.${bloque ? ' L\'option sur ces dates est retirée du site.' : ''}`, true);
 } else if (action === 'liberer' || action === 'liberer_ok') {
   if (statut === 'option_retiree') return ko('Option déjà retirée', `L'option de ${esc(nom)} a déjà été retirée : les dates sont libres sur le site.`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée : il n'y a pas d'option sur ces dates.`);
-  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez directement au client.`);
+  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
   if (statut !== 'a_verifier' && statut !== 'acceptee') return ko('Pas d\'option', `La demande de ${esc(nom)} n'a pas encore été acceptée : il n'y a pas d'option à retirer.`);
   if (action === 'liberer') {
     /* Page de confirmation : rien ne change tant que le propriétaire n'a pas cliqué (évite les clics accidentels ou les liens ouverts par un antivirus). */
     const confirmer = `<a href="${lien('liberer_ok')}" style="display:inline-block;margin-top:18px;padding:14px 26px;background:#C8A868;color:#141618;text-decoration:none;font-family:${SANS};font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;border-radius:3px">Oui, retirer l'option</a>`;
-    return [{ json: { valide: false, html: page('Retirer l\'option ?', `Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} réservées en option pour <b>${esc(nom)}</b> redeviendront libres sur le site, et ${esc(prenom)} recevra un mot pour le prévenir.<br>${confirmer}`, true), mails: [], bloque: null } }];
+    return [{ json: { valide: false, html: page('Retirer l\'option ?', `<b>${esc(nom)}</b> avait une option ${esc(quand)}. Les dates redeviendront libres sur le site et ${esc(prenom)} recevra un mot poli.<br>${confirmer}`, true), mails: [], bloque: null } }];
   }
   nouveauStatut = 'option_retiree';
   bloque = { bien: row.bien, ref: row.ref, retirer: true };
-  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre option pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Nous avons libéré les dates', sujet: 'Votre option', apercu: 'Sans acompte reçu, les dates sont de nouveau disponibles.', corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`Nous vous avions gardé <b>${esc(row.bienNom)}</b> ${esc(quand)} en option, en attendant votre acompte. Comme nous ne l'avons pas reçu, nous avons libéré ces dates pour d'autres voyageurs.`)
-    + p('Si vous êtes toujours intéressé, ou s\'il s\'agit d\'un oubli, répondez simplement à ce mail : si les dates sont encore libres, nous reprenons volontiers votre réservation.') + signature(R.nomHote) }) });
-  mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Option retirée – ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Option retirée · ${esc(nom)}`, sujet: 'Option retirée', pied: 'Mail automatique du site. ', corps:
-    p(`L'option de <b>${esc(nom)}</b> est retirée. Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont de nouveau libres sur le site (mise à jour en 2 minutes environ), et le client a reçu un mot pour le prévenir.`) + bloc(recapSejour(d, row), 'Le séjour') }) });
-  html = page('Option retirée', `Les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont de nouveau libres sur le site (mise à jour en 2 minutes environ). ${esc(nom)} a reçu un mot pour le prévenir.`, true);
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre option pour ${row.bienNom} ${quand}`, html: env({ hero, titre: 'Vos dates ne sont plus en option', sujet: 'Votre option', apercu: 'Si vous voulez toujours venir, dites-le-moi.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`Je vous gardais <b>${esc(row.bienNom)}</b> ${esc(quand)} en attendant votre acompte. Je ne l'ai pas reçu, alors j'ai remis ces dates en ligne.`)
+    + p('Si c\'est un oubli ou si vous voulez toujours venir, répondez à ce mail. Si c\'est encore libre, on reprend votre réservation.') + signature(R.nomHote) }) });
+  mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Option retirée : ${nom}, ${quand}`, html: env({ kicker: 'Espace propriétaires', titre: `L'option de ${esc(nom)} est retirée`, sujet: 'Option retirée', pied: 'Envoyé par le site. ', corps:
+    p(`Les dates ${esc(quand)} sont de nouveau libres sur le site, d'ici deux minutes environ. ${esc(prenom)} a reçu un mot poli.`) + bloc(recapSejour(d, row), 'Le séjour') }) });
+  html = page('Option retirée', `Les dates ${esc(quand)} sont de nouveau libres sur le site, d'ici deux minutes environ. ${esc(prenom)} a reçu un mot poli.`, true);
 } else if (action === 'acompte') {
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé.`);
-  if (statut === 'a_verifier') return ko('Contrat pas encore envoyé', 'Le contrat attend encore votre vérification : cliquez d\'abord sur « Envoyer au client » dans le mail « À vérifier ».');
+  if (statut === 'a_verifier') return ko('Contrat pas encore envoyé', 'Le contrat est encore à relire : envoyez-le d\'abord depuis le mail « Contrat à relire ».');
   if (statut !== 'acceptee') return ko('Demande pas encore acceptée', 'Acceptez d\'abord la demande depuis le premier mail, puis marquez l\'acompte reçu.');
   nouveauStatut = 'acompte_recu';
   const fin = new Date(row.depart + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() - 1);
   bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: fin.toISOString().slice(0, 10), note: `Réservé ${row.ref}`, ref: row.ref } : null;
-  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Merci ! Votre séjour à ${row.bienNom} est confirmé`, html: env({ hero, titre: `Merci ${esc(prenom)}, votre séjour est confirmé`, sujet: 'Séjour confirmé', apercu: `Acompte bien reçu. Voici le détail de votre séjour et de ce qu'il reste à régler.`, corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`Merci pour votre réservation : nous avons bien reçu votre acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}, et votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)} est <b>confirmé</b>. Voici le détail de votre séjour et de ce qu'il reste à régler :`)
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: `Votre séjour à ${row.bienNom} est confirmé`, html: env({ hero, titre: 'Votre séjour est confirmé', sujet: 'Séjour confirmé', apercu: 'J\'ai bien reçu votre acompte, merci.', corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`J'ai bien reçu votre acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}, merci ! Votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)} est <b>confirmé</b>.${total > 0 ? ' Voici ce qu\'il reste à régler :' : ''}`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Votre séjour') + modalitesSolde(d, pm, total, acompte)
-    + p('Si ce n\'est pas encore fait, pensez à nous renvoyer le <b>contrat de location signé</b> joint au mail de validation (une photo suffit), ou signez-le à votre arrivée.') + p('Nous reprenons contact avec vous quelques jours avant l\'arrivée pour organiser l\'accueil. D\'ici là, pour toute question, répondez simplement à ce mail.') + signature(R.nomHote) }) });
-  mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Séjour confirmé – ${nom} – ${row.arrivee} → ${row.depart}`, html: env({ kicker: 'Espace propriétaires', titre: `Séjour confirmé · ${esc(nom)}`, sujet: 'Séjour confirmé', pied: 'Mail automatique du site. ', corps:
-    p(`L'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''} de <b>${esc(nom)}</b> est marqué comme reçu. Le client vient de recevoir sa confirmation avec le détail des coûts${bloque ? `, et les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont bloquées sur le site` : ''}.`)
+    + p('Si vous ne m\'avez pas encore renvoyé le <b>contrat signé</b>, envoyez-le en réponse à ce mail (une photo suffit).') + p('Je vous recontacte quelques jours avant votre arrivée pour organiser l\'accueil.') + signature(R.nomHote) }) });
+  mails.push({ to: R.proprietaireEmail, replyTo: row.email, subject: `[Maxine Resort] Séjour confirmé : ${nom}, ${quand}`, html: env({ kicker: 'Espace propriétaires', titre: `Le séjour de ${esc(nom)} est confirmé`, sujet: 'Séjour confirmé', pied: 'Envoyé par le site. ', corps:
+    p(`Vous avez reçu l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}. ${esc(prenom)} vient de recevoir sa confirmation${bloque ? ', et les dates sont bloquées sur le site' : ''}.`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Le séjour')
-    + (total > 0 ? p(`Reste à recevoir : <b>${eur(solde)}</b>${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)}` : ''}, par virement avant l'arrivée.`) : '') }) });
-  html = page('Séjour confirmé', `${esc(nom)} vient de recevoir sa confirmation avec le détail des coûts${bloque ? `, et les dates du ${esc(row.arrivee)} au ${esc(row.depart)} sont bloquées sur le site` : ''}. Vous recevez aussi un récapitulatif.`, true);
+    + (total > 0 ? p(`Il vous reste à recevoir <b>${eur(solde)}</b>${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)}` : ''}, par virement avant l'arrivée.`) : '') }) });
+  html = page('Séjour confirmé', `${esc(nom)} vient de recevoir sa confirmation${bloque ? `, et les dates ${esc(quand)} sont bloquées sur le site` : ''}. Vous avez un récapitulatif dans votre boîte mail.`, true);
 } else {
   return ko('Action inconnue', 'Ce lien est incomplet. Utilisez les boutons du mail.');
 }

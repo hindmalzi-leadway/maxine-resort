@@ -1,6 +1,14 @@
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = n => new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(+n || 0);
 const fLong = iso => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return iso || ''; const d = new Date(iso + 'T12:00:00Z'); return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/(^| )1 (?=[a-zéû])/, '$11er '); };
+/* Dates courtes pour les phrases : « du 8 au 15 novembre 2027 » */
+const qd = (a, b) => {
+  const f = (iso, o) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', Object.assign({ timeZone: 'UTC' }, o)).replace(/^1 /, '1er ');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}-\d{2}$/.test(b || '')) return '';
+  const fin = f(b, { day: 'numeric', month: 'long', year: 'numeric' });
+  const deb = a.slice(0, 7) === b.slice(0, 7) ? f(a, { day: 'numeric' }).replace(/^1$/, '1er') : a.slice(0, 4) === b.slice(0, 4) ? f(a, { day: 'numeric', month: 'long' }) : f(a, { day: 'numeric', month: 'long', year: 'numeric' });
+  return `du ${deb} au ${fin}`;
+};
 /* Charte du site : charbon #141618, doré #C8A868, sable #F6F2EA. Mise en page en tableaux pour Gmail / Outlook / Apple Mail. */
 const SERIF = "Georgia,'Times New Roman',serif", SANS = "'Helvetica Neue',Helvetica,Arial,sans-serif";
 const P = 'margin:0 0 16px;font-family:' + SERIF + ';font-size:16px;line-height:1.65;color:#2a2c2e';
@@ -64,7 +72,7 @@ function recapSejour(d, row, opts) {
   if (d.message) h += ligne('Message', `<i>${esc(d.message).replace(/\n/g, '<br>')}</i>`);
   h += `</table>`;
   if (est.surDemande) {
-    h += p(`<b>Prix : sur demande pour ces dates</b> (à préciser par le propriétaire).`).replace('margin:0 0 16px', 'margin:16px 0 0');
+    h += p(`<b>Prix : sur demande pour ces dates</b>.`).replace('margin:0 0 16px', 'margin:16px 0 0');
   } else if (total > 0) {
     h += `<p style="margin:22px 0 10px;font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#A98B55">Détail des coûts</p><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse">`;
     const l = (a, b, gras) => `<tr><td style="${td}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + a + '</b>' : a}</td><td style="${tdR}${gras ? ';border-bottom:0;border-top:2px solid #C8A868;padding-top:10px' : ''}">${gras ? '<b>' + b + '</b>' : b}</td></tr>`;
@@ -81,7 +89,7 @@ function recapSejour(d, row, opts) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, restituée après l'état des lieux</span>`, eur(caution));
+    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
@@ -89,7 +97,12 @@ function recapSejour(d, row, opts) {
 function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
-  return p(`<b>Le solde de ${eur(solde)}</b>${caution > 0 ? ` et <b>la caution de ${eur(caution)}</b>` : ''} se règle${caution > 0 ? 'nt ensemble' : ''} par virement, reçu <b>avant votre arrivée</b>${cond.soldeJours ? ` (au plus tard ${esc(cond.soldeJours)} jours avant)` : ''}.${caution > 0 ? ' La caution vous est restituée après l\'état des lieux de sortie.' : ''}${cond.annulationJours ? ` Annulation : remboursement intégral jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant, ensuite l'acompte reste acquis` : ''}.` : ''}${cond.texteLibre ? ' ' + esc(cond.texteLibre) : ''}`);
+  const delai = cond.soldeJours ? `au plus tard <b>${esc(cond.soldeJours)} jours avant votre arrivée</b>` : '<b>avant votre arrivée</b>';
+  let t = caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
+  let h = p(t);
+  if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
+  if (cond.texteLibre) h += p(esc(cond.texteLibre));
+  return h;
 }
 const w = $('Demande du site').first().json;
 const b = w.body || {};
@@ -123,32 +136,39 @@ const lien = a => `${base}?ref=${encodeURIComponent(ref)}&j=${jeton}&a=${a}`;
 const row = { ref, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte };
 const d = Object.assign({}, b, { message });
 const titre = type === 'demande' ? 'Demande de séjour' : type === 'avis' ? 'Nouvel avis' : 'Message du site';
-const quand = arrivee && depart ? ` du ${fLong(arrivee)} au ${fLong(depart)}` : '';
+const quand = arrivee && depart ? ` ${qd(arrivee, depart)}` : '';
 const prenom = nom.split(/\s+/)[0];
 const hero = heroPour(R.siteUrl, bien);
-const detail = type === 'demande' ? bloc(recapSejour(d, row), 'Votre séjour') : bloc(`<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`, type === 'avis' ? 'Votre avis' : 'Votre message');
-const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande') : bloc(`<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`, type === 'avis' ? 'L\'avis' : 'Le message');
+/* Un avis se lit mieux sans la lettre qui l'entoure : note, mois du séjour, texte */
+const moisLong = /^\d{4}-\d{2}$/.test(b.mois || '') ? new Date(b.mois + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+const noteAvis = Math.round(Math.max(1, Math.min(5, +b.note || 5)));
+const texteLu = type === 'avis' ? `<p style="${P};margin:0 0 8px;color:#A98B55">${'★'.repeat(noteAvis)}<span style="color:#d8d0c0">${'★'.repeat(5 - noteAvis)}</span>${moisLong ? ` <span style="font-size:14px;color:#7a7368">séjour en ${esc(moisLong)}</span>` : ''}</p><p style="${P};margin:0;white-space:pre-wrap">${esc(message)}</p>` : `<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`;
+const detail = type === 'demande' ? bloc(recapSejour(d, row), 'Votre séjour') : bloc(texteLu, type === 'avis' ? 'Votre avis' : 'Votre message');
+const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande') : bloc(texteLu, type === 'avis' ? 'L\'avis' : 'Le message');
 /* Mail au propriétaire */
-let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style="color:#A98B55;text-decoration:none">${esc(email)}</a>${tel ? ' · ' + esc(tel) : ''}${type === 'avis' && b.note ? ` · note ${esc(b.note)}/5` : ''}`) + detailProprio;
+let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style="color:#A98B55;text-decoration:none">${esc(email)}</a>${tel ? ' · ' + esc(tel) : ''}`) + detailProprio;
 if (type === 'demande') {
-  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Prix sur demande pour ces dates : le mail de validation ne contiendra pas de montant, précisez-le au client par mail.')
+  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Vous pourrez l\'indiquer avec « Adapter le contrat », après avoir accepté.')
     + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('refuser'), 'Refuser', true)}</div>`
-    + note(`« Accepter » envoie à ${esc(prenom)} le mail de validation avec le détail des coûts et les coordonnées de virement pour l'acompte. « Refuser » lui envoie un mot poli. Vous pouvez aussi simplement répondre à ce mail : votre réponse part directement chez ${esc(nom)}.`);
+    + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, répondez à ce mail : votre réponse arrive chez ${esc(prenom)}.`);
+} else if (type === 'avis') {
+  corpsProprio += `<div style="margin:6px 0 18px">${btn(lien('publier'), 'Publier cet avis')}</div>`
+    + note(`Vous revoyez l'avis avant qu'il parte en ligne. Pour remercier ${esc(prenom)} ou poser une question, répondez à ce mail.`);
 } else {
-  corpsProprio += note(`Répondez simplement à ce mail : votre réponse part directement chez ${esc(nom)}.`);
+  corpsProprio += note(`Pour répondre à ${esc(prenom)}, répondez à ce mail.`);
 }
-const htmlProprio = enveloppe({ siteUrl: R.siteUrl, kicker: 'Espace propriétaires', titre: `${esc(titre)} · ${esc(bienNom)}`, corps: corpsProprio, ref, sujet: titre, apercu: type === 'demande' ? `${nom}, ${personnes} pers.${quand}, ${total > 0 ? eur(total) : 'sur demande'}` : `${nom} : ${message.slice(0, 120)}`, pied: 'Mail automatique du site. ' });
+const htmlProprio = enveloppe({ siteUrl: R.siteUrl, kicker: 'Espace propriétaires', titre: type === 'demande' ? `Nouvelle demande de ${esc(nom)}` : type === 'avis' ? `Nouvel avis de ${esc(nom)}` : `Message de ${esc(nom)}`, corps: (bienNom ? p(`<span style="color:#7a7368">${esc(bienNom)}</span>`) : '') + corpsProprio, ref, sujet: titre, apercu: type === 'demande' ? `${nom}, ${personnes} pers.${quand}, ${total > 0 ? eur(total) : 'sur demande'}` : `${nom} : ${message.slice(0, 120)}`, pied: 'Envoyé par le site. ' });
 /* Mail au client */
 const intro = type === 'demande'
-  ? `Nous avons bien reçu votre demande pour <b>${esc(bienNom)}</b>${esc(quand)}, et nous vous en remercions. ${esc(R.nomHote)} la regarde personnellement et vous répond ${esc(R.delaiReponse)}.`
-  : type === 'avis' ? 'Merci beaucoup pour votre avis, il nous touche. Nous le relisons et le publions sur le site très vite.'
-  : `Nous avons bien reçu votre message. ${esc(R.nomHote)} vous répond ${esc(R.delaiReponse)}.`;
+  ? `Merci pour votre demande pour <b>${esc(bienNom)}</b>${esc(quand)}, je l'ai bien reçue. Je regarde le calendrier et je vous réponds ${esc(R.delaiReponse)}.`
+  : type === 'avis' ? 'Merci d\'avoir pris le temps de m\'écrire un avis. Je le lis, puis je le mets en ligne sur le site.'
+  : `Merci pour votre message, je l'ai bien reçu. Je vous réponds ${esc(R.delaiReponse)}.`;
 const corpsClient = p(`Bonjour ${esc(prenom)},`) + p(intro) + detail
-  + (type === 'demande' ? p(`Rien n'est réservé ni payé à ce stade : la réservation sera confirmée après notre accord et le versement de l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}. Vous recevrez alors un mail avec tout le détail.`) : '')
-  + p('Une question en attendant ? Répondez simplement à ce mail.') + signature(R.nomHote);
-const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'Votre demande est bien arrivée' : type === 'avis' ? 'Merci pour votre avis' : 'Votre message est bien arrivé', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `${R.nomHote} vous répond ${R.delaiReponse}.` : 'Merci, nous revenons vers vous très vite.' });
+  + (type === 'demande' ? p(`Pour l'instant, rien n'est réservé et vous n'avez rien à payer. Si c'est bon pour ces dates, je vous envoie le contrat et les coordonnées pour l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}.`) : '')
+  + (type === 'avis' ? '' : p('Une question d\'ici là ? Répondez à ce mail.')) + signature(R.nomHote);
+const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'J\'ai bien reçu votre demande' : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `Je vous réponds ${R.delaiReponse}.` : type === 'avis' ? 'Je le lis, puis je le mets en ligne.' : `Je vous réponds ${R.delaiReponse}.` });
 const mails = [
-  { to: R.proprietaireEmail, replyTo: email, subject: `[Maxine Resort] ${titre} – ${nom}${arrivee ? ' – ' + arrivee + ' → ' + depart : ''}`, html: htmlProprio },
-  { to: email, replyTo: R.proprietaireEmail, subject: type === 'demande' ? `Votre demande pour ${bienNom} est bien arrivée` : type === 'avis' ? 'Merci pour votre avis – Maxine Resort' : 'Votre message est bien arrivé – Maxine Resort', html: htmlClient }
+  { to: R.proprietaireEmail, replyTo: email, subject: `[Maxine Resort] ${type === 'demande' ? 'Demande de' : type === 'avis' ? 'Avis de' : 'Message de'} ${nom}${quand ? ',' + quand : ''}`, html: htmlProprio },
+  { to: email, replyTo: R.proprietaireEmail, subject: type === 'demande' ? `Votre demande pour ${bienNom}${quand}` : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', html: htmlClient }
 ];
 return [{ json: { valide: true, ref, jeton, statut: 'nouvelle', type, bien, bienNom, nom, email, tel, arrivee, depart, personnes, total, acompte, recap, donnees: JSON.stringify(d).slice(0, 20000), historique: `${now.toISOString()} reçue`, mails, reponse: { success: true, ref } } }];
