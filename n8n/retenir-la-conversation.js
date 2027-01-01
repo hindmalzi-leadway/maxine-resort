@@ -1,9 +1,10 @@
-/* Nœud « Retenir la conversation » : garde le fil Gmail et le Message-ID du premier mail, pour y accrocher les suivants. */
-const fils = {};
-$input.all().forEach((it, i) => {
-  const m = $('Composer les mails (demande)').itemMatching(i).json;
-  const h = ((it.json.payload || {}).headers || []).find(x => String(x.name).toLowerCase() === 'message-id');
-  if (it.json.threadId && h) fils[m.proprio ? 'p' : 'c'] = { t: it.json.threadId, m: h.value };
-});
-if (!Object.keys(fils).length) return [];
-return [{ json: { ref: $('Préparer la demande').first().json.ref, fils: JSON.stringify(fils) } }];
+/* Nœud « Retenir la conversation » : garde l'identifiant du premier mail (Gmail ou luxury), pour y accrocher les suivants.
+   Chaque boîte passe ici une fois : on complète ce qui est déjà enregistré. */
+const ref = $('Préparer la demande').first().json.ref;
+return $input.all().map((it, i) => {
+  const m = $('Composer les mails (demande)').itemMatching(i).json, j = it.json;
+  const h = ((j.payload || {}).headers || []).find(x => String(x.name).toLowerCase() === 'message-id');
+  const id = h ? h.value : j.internetMessageId;
+  if (!id) return null;
+  return { json: { ref, colonne: m.proprio ? 'filProprio' : 'filClient', fil: JSON.stringify({ t: h ? j.threadId : '', m: id }) }, pairedItem: { item: i } };
+}).filter(Boolean);

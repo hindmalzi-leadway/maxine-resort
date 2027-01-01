@@ -8,9 +8,9 @@ const branche = $('Préparer la demande').isExecuted ? 'demande' : 'decision';
 const reglages = $(branche === 'demande' ? 'Réglages' : 'Réglages décision').first().json;
 const luxury = reglages.proprietaireEmail, gmail = reglages.testEmail;
 const ref = $(branche === 'demande' ? 'Préparer la demande' : 'Traiter la décision').first().json.ref;
-/* Conversations Gmail enregistrées au premier envoi : { c: { t: fil Gmail, m: Message-ID }, p: … } */
-let fils = {};
-if (branche === 'decision') { try { fils = JSON.parse($('Retrouver la demande').first().json.fils || '{}') || {}; } catch (e) { fils = {}; } }
+/* Identifiants enregistrés au premier envoi, colonnes filClient et filProprio : { t: fil Gmail, m: Message-ID } */
+const fils = {};
+if (branche === 'decision') for (const [k, col] of [['c', 'filClient'], ['p', 'filProprio']]) { try { fils[k] = JSON.parse($('Retrouver la demande').first().json[col] || '{}') || {}; } catch (e) { fils[k] = {}; } }
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 const lignes = s => s.replace(/(.{76})/g, '$1\r\n');
 const propre = s => String(s || '').replace(/[\r\n]+/g, ' ').trim();
