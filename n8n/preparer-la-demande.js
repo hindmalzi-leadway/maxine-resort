@@ -152,8 +152,8 @@ if (type === 'demande') {
     + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('refuser'), 'Refuser', true)}</div>`
     + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, répondez à ce mail : votre réponse arrive chez ${esc(prenom)}.`);
 } else if (type === 'avis') {
-  corpsProprio += `<div style="margin:6px 0 18px">${btn(lien('publier'), 'Publier cet avis')}</div>`
-    + note(`Vous revoyez l'avis avant qu'il parte en ligne. Pour remercier ${esc(prenom)} ou poser une question, répondez à ce mail.`);
+  corpsProprio += `<div style="margin:6px 0 18px">${btn(lien('publier'), 'Publier cet avis')} &nbsp; ${btn(lien('ignorer'), 'Ne pas publier', true)}</div>`
+    + note(`Rien n'apparaît sur le site tant que vous n'avez pas choisi « Publier ». Si vous ne publiez pas, ${esc(prenom)} ne reçoit aucun mail. Pour remercier ${esc(prenom)} ou poser une question, répondez à ce mail.`);
 } else {
   corpsProprio += note(`Pour répondre à ${esc(prenom)}, répondez à ce mail.`);
 }
@@ -161,12 +161,12 @@ const htmlProprio = enveloppe({ siteUrl: R.siteUrl, kicker: 'Espace propriétair
 /* Mail au client */
 const intro = type === 'demande'
   ? `Merci pour votre demande pour <b>${esc(bienNom)}</b>${esc(quand)}, je l'ai bien reçue. Je regarde le calendrier et je vous réponds ${esc(R.delaiReponse)}.`
-  : type === 'avis' ? 'Merci d\'avoir pris le temps de m\'écrire un avis. Je le lis, puis je le mets en ligne sur le site.'
+  : type === 'avis' ? 'Merci d\'avoir pris le temps de m\'écrire un avis. Je le lis avec attention.'
   : `Merci pour votre message, je l'ai bien reçu. Je vous réponds ${esc(R.delaiReponse)}.`;
 const corpsClient = p(`Bonjour ${esc(prenom)},`) + p(intro) + detail
   + (type === 'demande' ? p(`Pour l'instant, rien n'est réservé et vous n'avez rien à payer. Si c'est bon pour ces dates, je vous envoie le contrat et les coordonnées pour l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}.`) : '')
   + (type === 'avis' ? '' : p('Une question d\'ici là ? Répondez à ce mail.')) + signature(R.nomHote);
-const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'J\'ai bien reçu votre demande' : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `Je vous réponds ${R.delaiReponse}.` : type === 'avis' ? 'Je le lis, puis je le mets en ligne.' : `Je vous réponds ${R.delaiReponse}.` });
+const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'J\'ai bien reçu votre demande' : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `Je vous réponds ${R.delaiReponse}.` : type === 'avis' ? 'Je le lis avec attention.' : `Je vous réponds ${R.delaiReponse}.` });
 const mails = [
   { to: R.proprietaireEmail, replyTo: email, subject: `[Maxine Resort] ${type === 'demande' ? 'Demande de' : type === 'avis' ? 'Avis de' : 'Message de'} ${nom}${quand ? ',' + quand : ''}`, html: htmlProprio },
   { to: email, replyTo: R.proprietaireEmail, subject: type === 'demande' ? `Votre demande pour ${bienNom}${quand}` : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', html: htmlClient }

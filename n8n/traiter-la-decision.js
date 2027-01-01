@@ -171,7 +171,8 @@ if (row.type === 'avis') {
   const mois = /^\d{4}-\d{2}$/.test(a.mois || '') ? a.mois : String(row.createdAt || new Date().toISOString()).slice(0, 7);
   const url = `${site}/${row.bien === 'appartement' ? 'piles' : 'alicante'}`;
   if (row.statut === 'publie') return ko('Déjà en ligne', `L'avis de ${esc(qui)} est déjà sur le site. Pour le modifier ou l'enlever, passez par l'espace propriétaires, onglet Avis.`);
-  if (!['publier', 'publier_ok'].includes(action)) return ko('Action inconnue', 'Utilisez le bouton du mail.');
+  if (!['publier', 'publier_ok', 'ignorer'].includes(action)) return ko('Action inconnue', 'Utilisez le bouton du mail.');
+  if (action === 'ignorer') return [{ json: { valide: true, ref: row.ref, statut: 'non_publie', historique: `${row.historique || ''}\n${new Date().toISOString()} non_publie`.trim(), html: page('Avis non publié', `L'avis de <b>${esc(qui)}</b> ne sera pas sur le site. Pour le publier plus tard, cliquez sur « Publier cet avis » dans le même mail.`, true), mails: [], bloque: null, contrat: null, donnees: row.donnees } }];
   if (!['villa', 'appartement'].includes(row.bien) || !texte) return ko('Avis incomplet', 'Il manque la maison ou le texte. Ajoutez cet avis depuis l\'espace propriétaires, onglet Avis.');
   if (action === 'publier') {
     const b0 = String($('Clic du propriétaire').first().json.webhookUrl || '').split('?')[0] || String(R.decisionUrl || '');
