@@ -183,6 +183,13 @@
           "debut": "2027-08-07",
           "fin": "2027-08-21",
           "note": "Airbnb"
+        },
+        {
+          "debut": "2027-11-08",
+          "fin": "2027-11-13",
+          "note": "Option MR-270101-H8KL",
+          "option": true,
+          "ref": "MR-270101-H8KL"
         }
       ],
       "persInclus": 4,
