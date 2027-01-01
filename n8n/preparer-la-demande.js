@@ -152,9 +152,9 @@ const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande
 /* Mail au propriétaire */
 let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style="color:#A98B55;text-decoration:none">${esc(email)}</a>${tel ? ' · ' + esc(tel) : ''}`) + detailProprio;
 if (type === 'demande') {
-  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Vous pourrez l\'indiquer avec « Adapter le contrat », après avoir accepté.')
-    + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('refuser'), 'Refuser', true)}</div>`
-    + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, ${ecrire(`Votre séjour à ${bienNom}${quand ? ',' + quand : ''}`)}.`);
+  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Indiquez-le avec « Accepter avec un autre prix ».')
+    + `<div style="margin:6px 0 18px">${btn(lien('accepter'), 'Accepter la demande')}${btn(lien('adapter'), 'Accepter avec un autre prix', true)}${btn(lien('refuser'), 'Refuser', true)}</div>`
+    + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. Si vous vous êtes mis d'accord sur une réduction, passez par « Accepter avec un autre prix » : ${esc(prenom)} ne voit que le nouveau montant. Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, ${ecrire(`Votre séjour à ${bienNom}${quand ? ',' + quand : ''}`)}.`);
 } else if (type === 'avis') {
   corpsProprio += `<div style="margin:6px 0 18px">${btn(lien('publier'), 'Publier cet avis')} &nbsp; ${btn(lien('ignorer'), 'Ne pas publier', true)}</div>`
     + note(`Rien n'apparaît sur le site tant que vous n'avez pas choisi « Publier ». Si vous ne publiez pas, ${esc(prenom)} ne reçoit aucun mail. Pour remercier ${esc(prenom)} ou poser une question, ${ecrire(`Votre avis sur ${bienNom}`)}.`);

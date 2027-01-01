@@ -192,7 +192,8 @@ let d = {}; try { d = JSON.parse(row.donnees || '{}'); } catch (e) { d = {}; }
 const totalSite = +row.total || 0;
 const num = v => { const s = String(v == null ? '' : v).replace(/[\s€\u00a0]/g, '').replace(',', '.'); if (s === '') return null; const n = Number(s); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN; };
 let erreurForm = '';
-if (action === 'enregistrer' && statut === 'a_verifier') {
+/* accepter_prix : accepter directement avec un prix convenu, le client ne voit que le bon montant */
+if ((action === 'enregistrer' && statut === 'a_verifier') || (action === 'accepter_prix' && statut === 'nouvelle')) {
   const n = { total: num(q.total), acompte: num(q.acompte), caution: num(q.caution) };
   const txt = v => String(v || '').replace(/\r/g, '').trim().slice(0, 3000);
   if ([n.total, n.acompte, n.caution].some(x => Number.isNaN(x))) erreurForm = 'Un des montants n\'est pas un nombre. Revenez en arrière et écrivez par exemple 1250 ou 1250,50.';
@@ -207,7 +208,7 @@ if (action === 'enregistrer' && statut === 'a_verifier') {
     if (np > 0 && np <= 30 && np !== +row.personnes) nAd.personnes = np;
     if (txt(q.conditions)) nAd.conditions = txt(q.conditions);
     if (txt(q.message)) nAd.message = txt(q.message);
-    nAd.version = ((d.adaptation && d.adaptation.version) || 1) + 1;
+    nAd.version = action === 'accepter_prix' ? 1 : ((d.adaptation && d.adaptation.version) || 1) + 1;
     delete d.adaptation;
     nAd.le = new Date().toISOString(); d.adaptation = nAd;
   }
@@ -311,16 +312,18 @@ const mailsValidationClient = () => {
     + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'J\'ai reçu l\'acompte')}</div>`
     + boutonLiberer() }) });
 };
-if (action === 'accepter') {
+if (action === 'accepter' || action === 'accepter_prix') {
   if (statut === 'a_verifier') return ko('Déjà accepté', `La demande de ${esc(nom)} est acceptée : le contrat est dans votre boîte mail, à relire.`);
   if (statut === 'acceptee') return ko('Déjà accepté', `La demande de ${esc(nom)} a déjà été acceptée et le contrat est parti.`);
   if (statut === 'acompte_recu') return ko('Déjà confirmé', `Le séjour de ${esc(nom)} est déjà confirmé (acompte reçu).`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez à ${esc(prenom)}.`);
+  if (erreurForm) return ko('Montant non compris', erreurForm);
   nouveauStatut = 'a_verifier';
   { const f = new Date(row.depart + 'T12:00:00Z'); f.setUTCDate(f.getUTCDate() - 1); bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: f.toISOString().slice(0, 10), note: `Option ${row.ref}`, ref: row.ref, option: true } : null; }
   contrat = donneesContrat(row, d, pm, cfg, communication);
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: `Bonne nouvelle ${esc(prenom)}, c'est libre`, sujet: 'Bonne nouvelle', apercu: 'Je garde vos dates et je vous envoie le contrat très vite.', corps:
     p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est libre ${esc(quand)}, et ce sera un plaisir de vous y accueillir.`)
+    + (ad && ad.total != null ? p(`Comme convenu, le séjour est à <b>${eur(total)}</b>, TVA comprise.`) : '')
     + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">Pour réserver, je vous demande un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> :</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(acompte)}</p>` : '')
       + `<p style="${P};margin:0">Je relis votre <b>contrat</b> et je vous l'envoie dans un second mail, avec les <b>coordonnées bancaires</b>. Comptez quelques heures, au plus tard demain.</p>`
       + `<p style="${P};margin:14px 0 0">En attendant, <b>vos dates sont en option</b> : je les garde pour vous et personne d'autre ne peut les demander. La réservation est définitive dès que l'acompte est arrivé.</p>`
@@ -331,7 +334,9 @@ if (action === 'accepter') {
   html = page('C\'est noté', `<b>${esc(nom)}</b> vient de recevoir la bonne nouvelle${acompte > 0 ? `, avec le montant de l'acompte (${eur(acompte)})` : ''}. Le contrat est dans votre boîte mail : relisez-le, puis envoyez-le ou adaptez-le.`, true);
 } else if (action === 'adapter' || action === 'enregistrer') {
   if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez à ${esc(prenom)}.`);
-  if (statut !== 'a_verifier') return ko('Pas encore accepté', 'Acceptez d\'abord la demande depuis le premier mail.');
+  if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez à ${esc(prenom)}.`);
+  const direct = statut === 'nouvelle' && action === 'adapter';
+  if (statut !== 'a_verifier' && !direct) return ko('Pas encore accepté', 'Acceptez d\'abord la demande depuis le premier mail.');
   if (action === 'enregistrer') {
     if (erreurForm) return ko('Montant non compris', erreurForm);
     nouveauStatut = 'a_verifier';
@@ -343,16 +348,16 @@ if (action === 'accepter') {
   const estO = dOrig.estimation || {};
   const champ = (id, lib, val, aide, ph) => `<label style="display:block;margin:0 0 18px;text-align:left"><span style="display:block;font-family:${SANS};font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C8A868;margin-bottom:6px">${lib}</span><input name="${id}" value="${esc(val)}" placeholder="${esc(ph || '')}" inputmode="decimal" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #3a3d40;background:#1f2225;color:#f6f2ea;font-size:17px;font-family:${SERIF}"><span style="display:block;font-family:${SANS};font-size:12px;color:#8a8378;margin-top:5px">${aide}</span></label>`;
   const zone = (id, lib, val, aide) => `<label style="display:block;margin:0 0 18px;text-align:left"><span style="display:block;font-family:${SANS};font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#C8A868;margin-bottom:6px">${lib}</span><textarea name="${id}" rows="4" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #3a3d40;background:#1f2225;color:#f6f2ea;font-size:16px;font-family:${SERIF};line-height:1.5">${esc(val)}</textarea><span style="display:block;font-family:${SANS};font-size:12px;color:#8a8378;margin-top:5px">${aide}</span></label>`;
-  const formHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Adapter le contrat</title></head><body style="margin:0;background:#141618;color:#f6f2ea;font-family:${SERIF}"><div style="max-width:560px;margin:6vh auto;padding:28px"><div style="text-align:center"><img src="${site}/assets/mail/logo-vertical-or.png" width="120" alt="Maxine Resort" style="width:120px;height:auto"><h1 style="font-weight:normal;font-size:28px;margin:22px 0 8px">Adapter le contrat</h1><p style="color:#ddd;line-height:1.6;margin:0 0 26px">${esc(nom)} · ${esc(row.bienNom)}<br>${esc(quand)}</p></div>
-<form method="get" action="${esc(base)}"><input type="hidden" name="ref" value="${esc(row.ref)}"><input type="hidden" name="j" value="${esc(row.jeton)}"><input type="hidden" name="a" value="enregistrer">
+  const formHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${direct ? 'Accepter avec un autre prix' : 'Adapter le contrat'}</title></head><body style="margin:0;background:#141618;color:#f6f2ea;font-family:${SERIF}"><div style="max-width:560px;margin:6vh auto;padding:28px"><div style="text-align:center"><img src="${site}/assets/mail/logo-vertical-or.png" width="120" alt="Maxine Resort" style="width:120px;height:auto"><h1 style="font-weight:normal;font-size:28px;margin:22px 0 8px">${direct ? 'Accepter avec un autre prix' : 'Adapter le contrat'}</h1><p style="color:#ddd;line-height:1.6;margin:0 0 26px">${esc(nom)} · ${esc(row.bienNom)}<br>${esc(quand)}</p></div>
+<form method="get" action="${esc(base)}"><input type="hidden" name="ref" value="${esc(row.ref)}"><input type="hidden" name="j" value="${esc(row.jeton)}"><input type="hidden" name="a" value="${direct ? 'accepter_prix' : 'enregistrer'}">
 ${champ('total', 'Total du séjour (€)', total > 0 ? total : '', estO.surDemande ? 'Prix « sur demande » : indiquez le prix convenu, TVA comprise.' : `Prix calculé par le site : ${eur(totalSite)}, TVA comprise. Changez-le pour une remise ou un prix convenu.`)}
 ${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total (actuellement ${eur(acompte)}).`, acompte > 0 ? String(acompte) : '')}
 ${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.')}
 ${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Versée avec le solde, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
 ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
-<button type="submit" style="width:100%;padding:15px;border:0;background:#C8A868;color:#141618;font-family:${SANS};font-size:14px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">Enregistrer et revoir le contrat</button></form>
-<p style="color:#8a8378;font-size:13px;line-height:1.6;margin-top:26px;font-family:${SANS}">Rien ne part encore : vous recevez d'abord le nouveau contrat à relire. Pour changer le texte habituel du contrat (articles, conditions générales), passez par l'espace propriétaires, onglet de chaque logement.</p></div></body></html>`;
+<button type="submit" style="width:100%;padding:15px;border:0;background:#C8A868;color:#141618;font-family:${SANS};font-size:14px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer">${direct ? 'Accepter à ce prix' : 'Enregistrer et revoir le contrat'}</button></form>
+<p style="color:#8a8378;font-size:13px;line-height:1.6;margin-top:26px;font-family:${SANS}">${direct ? `${esc(prenom)} reçoit tout de suite la bonne nouvelle avec ce prix. Le contrat, lui, arrive d'abord chez vous pour relecture.` : 'Rien ne part encore : vous recevez d\'abord le nouveau contrat à relire.'} Pour changer le texte habituel du contrat (articles, conditions générales), passez par l'espace propriétaires, onglet de chaque logement.</p></div></body></html>`;
   return [{ json: { valide: false, html: formHtml, mails: [], bloque: null } }];
   }
 } else if (action === 'envoyer') {
