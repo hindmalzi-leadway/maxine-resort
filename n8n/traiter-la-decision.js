@@ -153,7 +153,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
     total: est.surDemande ? 0 : total, acompte, acomptePct: +cond.acomptePct || 30, soldeJours, soldeLimite, caution,
     titulaire: pm.titulaire || '', iban: pm.iban || '', bic: pm.bic || '', communication,
     lieu: condCfg.contratLieu || 'Bruxelles', nomHote: 'Maxine',
-    articles: (b.contrat || '[séjour]\n[prix]') + (d.adaptation && d.adaptation.conditions ? `\n# Conditions particulières\n${d.adaptation.conditions}` : ''),
+    articles: (b.contrat || '[séjour]\n[prix]') + (d.adaptation && d.adaptation.conditions ? `\n# Conditions particulières\n${d.adaptation.conditions}\nEn cas de différence, ces conditions particulières l'emportent sur les autres articles du contrat.` : ''),
     signature: pm.signature || '', signatureDim: pm.signatureDim || null,
     champs: { capacite: b.max || '', caution, bien: row.bienNom }
   };
@@ -233,7 +233,16 @@ if (ad) {
     t = +ad.total;
     /* Le total saisi est TVA comprise ; l'estimation est stockée hors TVA (affichée TVA comprise par vueTTC) : l'ajustement est donc calculé hors TVA. */
     const htNouveau = pctT > 0 ? Math.round(t / (1 + pctT / 100) * 100) / 100 : t;
-    const htAncien = pctT > 0 ? (+e.horsTva > 0 ? +e.horsTva : Math.round(base / (1 + pctT / 100) * 100) / 100) : base;
+    let htAncien = pctT > 0 ? (+e.horsTva > 0 ? +e.horsTva : Math.round(base / (1 + pctT / 100) * 100) / 100) : base;
+    /* Nombre de voyageurs changé : le supplément et la remise long séjour suivent, l'ajustement ne montre que le geste convenu. */
+    if (ad.personnes && +ad.personnes !== +row.personnes && base > 0 && !e.surDemande) {
+      const bc = ((cfg.biens || {})[row.bien]) || {}, n = +e.nuits || 0, avant = +e.supplement || 0, sej = +e.sejour || 0;
+      const tarif = avant > 0 && +e.extraPers > 0 ? avant / e.extraPers : (+bc.supplementPers || 0) * n;
+      const plus = Math.max(0, +ad.personnes - (+bc.persInclus || +ad.personnes)), supp = Math.round(plus * tarif * 100) / 100;
+      const remise = +e.remise > 0 && sej + avant > 0 ? Math.round(e.remise * (sej + supp) / (sej + avant) * 100) / 100 : 0;
+      const ht = Math.round((htAncien + supp - avant - remise + (+e.remise || 0)) * 100) / 100;
+      if (htNouveau - ht < 1) { e.supplement = supp; e.extraPers = plus; if (+e.remise > 0) e.remise = remise; htAncien = ht; }
+    }
     if (e.surDemande || !(base > 0)) { e.surDemande = false; e.prixConvenu = htNouveau; } else e.ajustement = Math.round((htNouveau - htAncien) * 100) / 100;
     if (pctT > 0) { e.tvaPct = pctT; e.horsTva = htNouveau; e.tva = Math.round((t - htNouveau) * 100) / 100; }
   }
@@ -242,7 +251,7 @@ if (ad) {
   row.total = t; row.acompte = a;
   if (t > 0 && a > 0) d.conditions.acomptePct = Math.round(a / t * 100);
   if (ad.caution != null) d.caution = +ad.caution;
-  if (ad.personnes) { row.personnes = ad.personnes; d.personnes = ad.personnes; delete d.adultes; delete d.enfants; }
+  if (ad.personnes) { const bc = ((cfg.biens || {})[row.bien]) || {}; if (+d.estimation.extraPers > 0 && +ad.personnes - (+bc.persInclus || 0) !== +d.estimation.extraPers) delete d.estimation.extraPers; row.personnes = ad.personnes; d.personnes = ad.personnes; delete d.adultes; delete d.enfants; }
 }
 const cond = d.conditions || {}, est = d.estimation || {};
 /* Le site n'envoie pas le remboursement partiel : on le reprend dans les conditions publiées. */
@@ -357,6 +366,9 @@ if ((action === 'accepter' && !demanderPrix) || action === 'accepter_prix') {
 } else if (action === 'adapter' || action === 'enregistrer' || demanderPrix) {
   if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez à ${esc(prenom)}.`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez à ${esc(prenom)}.`);
+  /* Ce que vaut une personne en plus, pour adapter le total sans calculer */
+  const bienCfg = ((cfg.biens || {})[row.bien]) || {}, nuitsSej = +est.nuits || 0, supp1 = (+bienCfg.supplementPers || 0) * nuitsSej * (1 + (+((cfg.conditions || {}).tvaPct) || 0) / 100);
+  const aideSupp = supp1 > 0 && !est.surDemande ? ` Le site compte ${eur(supp1)} par personne au-delà de ${esc(bienCfg.persInclus)}${+est.remise > 0 ? ', avant la remise long séjour' : ''}.` : '';
   const direct = statut === 'nouvelle' && (action === 'adapter' || demanderPrix);
   const titreForm = !direct ? 'Adapter le contrat' : sansPrix ? 'Accepter et indiquer le prix' : 'Accepter avec un autre prix';
   if (statut !== 'a_verifier' && !direct) return ko('Pas encore accepté', 'Acceptez d\'abord la demande depuis le premier mail.');
@@ -375,7 +387,7 @@ if ((action === 'accepter' && !demanderPrix) || action === 'accepter_prix') {
 <form method="get" action="${esc(base)}"><input type="hidden" name="ref" value="${esc(row.ref)}"><input type="hidden" name="j" value="${esc(row.jeton)}"><input type="hidden" name="a" value="${direct ? 'accepter_prix' : 'enregistrer'}">
 ${champ('total', 'Total du séjour (€)', total > 0 ? total : '', estO.surDemande ? 'Prix « sur demande » : indiquez le prix convenu, TVA comprise.' : `Prix calculé par le site : ${eur(totalSite)}, TVA comprise. Changez-le pour une remise ou un prix convenu.`)}
 ${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total${acompte > 0 ? ` (actuellement ${eur(acompte)})` : ''}.`, acompte > 0 ? String(acompte) : '')}
-${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.')}
+${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.' + aideSupp)}
 ${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Versée avec le solde, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
 ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message) || '', 'Facultatif. Affiché en haut du mail qui accompagne le contrat.')}
