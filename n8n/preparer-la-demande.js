@@ -107,13 +107,13 @@ function modalitesSolde(d, pm, total, acompte) {
 const w = $('Demande du site').first().json;
 const b = w.body || {};
 const R = Object.assign({}, $('Réglages').first().json);
-/* Tests : une demande faite avec l'adresse de test revient à cette adresse, jamais chez le propriétaire */
-if (R.testEmail && email.toLowerCase() === R.testEmail.toLowerCase()) R.proprietaireEmail = R.testEmail;
 const refus = raison => [{ json: { valide: false, raison, reponse: { success: false, message: raison } } }];
 if (String(b.hp || '').trim()) return refus('spam');
 const type = ['demande', 'avis', 'message'].includes(b.type) ? b.type : 'message';
 const nom = String(b.nom || '').trim().slice(0, 120);
 const email = String(b.email || '').trim().slice(0, 200);
+/* Tests : une demande faite avec l'adresse de test revient à cette adresse, jamais chez le propriétaire */
+if (R.testEmail && email.toLowerCase() === R.testEmail.toLowerCase()) R.proprietaireEmail = R.testEmail;
 if (!nom || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return refus('Nom ou e-mail manquant');
 const tel = String(b.tel || '').trim().slice(0, 60);
 const message = String(b.message || '').trim().slice(0, 4000);
