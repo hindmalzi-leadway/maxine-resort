@@ -110,18 +110,17 @@
           "note": "perso"
         },
         {
-          "debut": "2027-11-08",
-          "fin": "2027-11-14",
-          "note": "Option MR-270101-PZQC",
-          "option": true,
-          "ref": "MR-270101-PZQC"
-        },
-        {
           "debut": "2027-11-25",
           "fin": "2027-12-01",
           "note": "Option MR-270101-G5CZ",
           "option": true,
           "ref": "MR-270101-G5CZ"
+        },
+        {
+          "debut": "2027-11-08",
+          "fin": "2027-11-14",
+          "note": "Réservé MR-270101-PZQC",
+          "ref": "MR-270101-PZQC"
         }
       ],
       "persInclus": 6,
