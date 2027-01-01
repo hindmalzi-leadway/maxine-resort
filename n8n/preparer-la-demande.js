@@ -87,18 +87,23 @@ function recapSejour(d, row, opts) {
     if (vue.ajustement) h += l(`Ajustement convenu${vue.ajustement < 0 ? ' (remise)' : ''}`, (vue.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(vue.ajustement)));
     h += l(est.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eur(total), true);
     if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA espagnole ${esc(est.tvaPct)} %</span>`, `<span style="color:#7a7368;font-size:13px">${eur(est.tva)}</span>`);
-    if (acompte > 0) {
+    const tout = total > 0 && acompte >= total;
+    if (tout) {
+      if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée en même temps, rendue après l'état des lieux</span>`, eur(caution));
+      h += l(opts.acompteRecu ? '<b>Payé en une fois</b> <span style="color:#2e7d4f">✓ reçu, merci</span>' : `<b>À payer en une fois</b>${cond.toutDeSuite ? ' <span style="color:#7a7368;font-size:13px">car l\'arrivée est proche</span>' : ''}`, `<b>${eur(total + caution)}</b>`);
+    } else if (acompte > 0) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
+    if (caution > 0 && !tout) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
 }
-/* Réservation tardive : si la date limite du solde est déjà passée, on ne l'annonce plus en jours */
+/* Réservation tardive (Owen, 2027-01-01) : si la date limite du solde est déjà passée au moment de la demande, tout se paie en une fois.
+   `toutDeSuite` est décidé à la demande et gardé avec elle : un acompte déjà annoncé ne change plus ensuite. */
 function conditionsDuJour(cond, arrivee) {
-  const reste = Math.floor((Date.parse(arrivee + 'T12:00:00Z') - Date.now()) / 864e5);
+  const reste = Math.round((Date.parse(arrivee) - Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }))) / 864e5);
   if (!Number.isFinite(reste)) return cond;
   if (+cond.soldeJours > 0 && reste <= +cond.soldeJours) cond.soldeJours = 0;
   cond.sansRemboursement = +cond.annulationPartielleJours > 0 && reste < +cond.annulationPartielleJours;
@@ -108,9 +113,10 @@ function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
   const delai = cond.soldeJours ? `au plus tard <b>${esc(cond.soldeJours)} jours avant votre arrivée</b>` : '<b>avant votre arrivée</b>';
-  let t = caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
-  let h = p(t);
-  if (cond.sansRemboursement) h += p(`Votre arrivée est dans moins de ${esc(cond.annulationPartielleJours)} jours : si vous annulez, les sommes versées ne sont plus remboursées.`);
+  const tout = acompte >= total;
+  let t = tout ? (caution > 0 ? `La caution de <b>${eur(caution)}</b> est comprise dans ce paiement. Je vous la rends après l'état des lieux de sortie.` : '') : caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
+  let h = t ? p(t) : '';
+  if (cond.sansRemboursement) h += p(`Votre arrivée est dans moins de ${esc(cond.annulationPartielleJours)} jours : si vous annulez, le séjour n'est plus remboursé${caution > 0 ? ', mais la caution vous est rendue' : ''}.`);
   else if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
   if (cond.texteLibre) h += p(esc(cond.texteLibre));
   return h;
@@ -136,7 +142,10 @@ const depart = /^\d{4}-\d{2}-\d{2}$/.test(b.depart || '') ? b.depart : '';
 const personnes = Math.max(0, parseInt(b.personnes, 10) || 0);
 const est = b.estimation || {};
 const total = Math.max(0, Math.round(+est.total || 0));
-const cond = conditionsDuJour(b.conditions || {}, b.arrivee || '');
+const condSite = b.conditions || {}, delaiSolde = +condSite.soldeJours || 0;
+const cond = conditionsDuJour(condSite, b.arrivee || '');
+cond.toutDeSuite = delaiSolde > 0 && !cond.soldeJours;
+if (cond.toutDeSuite) cond.acomptePct = 100;
 const pct = +cond.acomptePct > 0 ? +cond.acomptePct : 30;
 const acompte = total > 0 && !est.surDemande ? Math.round(total * pct / 100) : 0;
 const now = new Date();
@@ -165,10 +174,11 @@ const noteAvis = Math.round(Math.max(1, Math.min(5, +b.note || 5)));
 const texteLu = type === 'avis' ? `<p style="${P};margin:0 0 8px;color:#A98B55">${'★'.repeat(noteAvis)}<span style="color:#d8d0c0">${'★'.repeat(5 - noteAvis)}</span>${moisLong ? ` <span style="font-size:14px;color:#7a7368">séjour en ${esc(moisLong)}</span>` : ''}</p><p style="${P};margin:0;white-space:pre-wrap">${esc(message)}</p>` : `<p style="${P};margin:0;white-space:pre-wrap">${esc(recap)}</p>`;
 const detail = type === 'demande' ? bloc(recapSejour(d, row), 'Votre séjour') : bloc(texteLu, type === 'avis' ? 'Votre avis' : 'Votre message');
 const detailProprio = type === 'demande' ? bloc(recapSejour(d, row), 'La demande') : bloc(texteLu, type === 'avis' ? 'L\'avis' : 'Le message');
+const cautionDem = +d.caution || 0;
 /* Mail au propriétaire */
 let corpsProprio = p(`<b>${esc(nom)}</b> · <a href="mailto:${esc(email)}" style="color:#A98B55;text-decoration:none">${esc(email)}</a>${tel ? ' · ' + esc(tel) : ''}`) + detailProprio;
 if (type === 'demande') {
-  corpsProprio += p(total > 0 && !est.surDemande ? `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Pour accepter, indiquez d\'abord le prix convenu.')
+  corpsProprio += p(total > 0 && !est.surDemande ? acompte >= total ? `L'arrivée est proche, donc ${esc(prenom)} paiera tout en une fois : <b>${eur(total + cautionDem)}</b>${cautionDem > 0 ? `, caution de ${eur(cautionDem)} comprise` : ''}.` : `Acompte à demander (${pct} %) : <b>${eur(acompte)}</b>, solde ${eur(total - acompte)}.` : 'Le prix est sur demande pour ces dates. Pour accepter, indiquez d\'abord le prix convenu.')
     + `<div style="margin:6px 0 18px">${total > 0 && !est.surDemande ? btn(lien('accepter'), 'Accepter la demande') + btn(lien('adapter'), 'Accepter avec un autre prix', true) : btn(lien('adapter'), 'Accepter et indiquer le prix')}${btn(lien('refuser'), 'Refuser', true)}</div>`
     + note(`Si vous acceptez, ${esc(prenom)} reçoit un mail pour dire que c'est libre, et vous recevez le contrat à relire. ${total > 0 && !est.surDemande ? `Si vous vous êtes mis d'accord sur une réduction, passez par « Accepter avec un autre prix » : ${esc(prenom)} ne voit que le nouveau montant. ` : ''}Si vous refusez, ${esc(prenom)} reçoit un mot poli. Pour en discuter d'abord, ${ecrire(objetPersonne)}.`)
     + note(`Dans votre boîte, les mails du site commencent par <b>[Site]</b>. Ceux qui commencent par <b>${esc(nomObjet)}</b> sont vos échanges avec ${esc(prenom)}.`);
@@ -185,7 +195,7 @@ const intro = type === 'demande'
   : type === 'avis' ? 'Merci d\'avoir pris le temps de m\'écrire un avis. Je le lis avec attention.'
   : `Merci pour votre message, je l'ai bien reçu. Je vous réponds ${esc(R.delaiReponse)}.`;
 const corpsClient = p(`Bonjour ${esc(prenom)},`) + p(intro) + detail
-  + (type === 'demande' ? p(`Pour l'instant, rien n'est réservé et vous n'avez rien à payer. Si c'est bon pour ces dates, je vous envoie le contrat et les coordonnées pour l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}.`) : '')
+  + (type === 'demande' ? p(`Pour l'instant, rien n'est réservé et vous n'avez rien à payer. Si c'est bon pour ces dates, je vous envoie le contrat et les coordonnées ${cond.toutDeSuite ? `pour le paiement${acompte > 0 ? ` de <b>${eur(total + cautionDem)}</b>${cautionDem > 0 ? ', caution comprise' : ''}. Comme votre arrivée est proche, le séjour se paie en une fois` : ''}` : `pour l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}`}.`) : '')
   + (type === 'avis' ? '' : p('Une question d\'ici là ? Répondez à ce mail.')) + signature(R.nomHote);
 const htmlClient = enveloppe({ siteUrl: R.siteUrl, hero, titre: type === 'demande' ? 'J\'ai bien reçu votre demande' : type === 'avis' ? 'Merci pour votre avis' : 'J\'ai bien reçu votre message', corps: corpsClient, ref, sujet: 'Maxine Resort', apercu: type === 'demande' ? `Je vous réponds ${R.delaiReponse}.` : type === 'avis' ? 'Je le lis avec attention.' : `Je vous réponds ${R.delaiReponse}.` });
 const mails = [

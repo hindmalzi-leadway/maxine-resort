@@ -87,18 +87,23 @@ function recapSejour(d, row, opts) {
     if (vue.ajustement) h += l(`Ajustement convenu${vue.ajustement < 0 ? ' (remise)' : ''}`, (vue.ajustement < 0 ? '− ' : '+ ') + eur(Math.abs(vue.ajustement)));
     h += l(est.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eur(total), true);
     if (est.tvaPct > 0) h += l(`<span style="color:#7a7368;font-size:13px">dont TVA espagnole ${esc(est.tvaPct)} %</span>`, `<span style="color:#7a7368;font-size:13px">${eur(est.tva)}</span>`);
-    if (acompte > 0) {
+    const tout = total > 0 && acompte >= total;
+    if (tout) {
+      if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée en même temps, rendue après l'état des lieux</span>`, eur(caution));
+      h += l(opts.acompteRecu ? '<b>Payé en une fois</b> <span style="color:#2e7d4f">✓ reçu, merci</span>' : `<b>À payer en une fois</b>${cond.toutDeSuite ? ' <span style="color:#7a7368;font-size:13px">car l\'arrivée est proche</span>' : ''}`, `<b>${eur(total + caution)}</b>`);
+    } else if (acompte > 0) {
       h += l(`Acompte (${esc(cond.acomptePct || 30)} %)${opts.acompteRecu ? ' <span style="color:#2e7d4f">✓ reçu, merci</span>' : ''}`, eur(acompte));
       h += l(`<b>Solde à régler</b> <span style="color:#7a7368;font-size:13px">${cond.soldeJours ? `au plus tard ${esc(cond.soldeJours)} jours avant l'arrivée` : 'avant l\'arrivée'}</span>`, `<b>${eur(solde)}</b>`);
     }
-    if (caution > 0) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
+    if (caution > 0 && !tout) h += l(`Caution <span style="color:#7a7368;font-size:13px">versée avec le solde, rendue après l'état des lieux</span>`, eur(caution));
     h += `</table>`;
   }
   return h;
 }
-/* Réservation tardive : si la date limite du solde est déjà passée, on ne l'annonce plus en jours */
+/* Réservation tardive (Owen, 2027-01-01) : si la date limite du solde est déjà passée au moment de la demande, tout se paie en une fois.
+   `toutDeSuite` est décidé à la demande et gardé avec elle : un acompte déjà annoncé ne change plus ensuite. */
 function conditionsDuJour(cond, arrivee) {
-  const reste = Math.floor((Date.parse(arrivee + 'T12:00:00Z') - Date.now()) / 864e5);
+  const reste = Math.round((Date.parse(arrivee) - Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }))) / 864e5);
   if (!Number.isFinite(reste)) return cond;
   if (+cond.soldeJours > 0 && reste <= +cond.soldeJours) cond.soldeJours = 0;
   cond.sansRemboursement = +cond.annulationPartielleJours > 0 && reste < +cond.annulationPartielleJours;
@@ -108,9 +113,10 @@ function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
   const delai = cond.soldeJours ? `au plus tard <b>${esc(cond.soldeJours)} jours avant votre arrivée</b>` : '<b>avant votre arrivée</b>';
-  let t = caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
-  let h = p(t);
-  if (cond.sansRemboursement) h += p(`Votre arrivée est dans moins de ${esc(cond.annulationPartielleJours)} jours : si vous annulez, les sommes versées ne sont plus remboursées.`);
+  const tout = acompte >= total;
+  let t = tout ? (caution > 0 ? `La caution de <b>${eur(caution)}</b> est comprise dans ce paiement. Je vous la rends après l'état des lieux de sortie.` : '') : caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
+  let h = t ? p(t) : '';
+  if (cond.sansRemboursement) h += p(`Votre arrivée est dans moins de ${esc(cond.annulationPartielleJours)} jours : si vous annulez, le séjour n'est plus remboursé${caution > 0 ? ', mais la caution vous est rendue' : ''}.`);
   else if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
   if (cond.texteLibre) h += p(esc(cond.texteLibre));
   return h;
@@ -139,6 +145,10 @@ function donneesContrat(row, d, pm, cfg, communication) {
   const adultes = d.adultes != null ? +d.adultes : null, enfants = +d.enfants || 0;
   const pa = pm.adresses || {};
   const caution = +d.caution || +b.caution || 0;
+  /* Séjour payé en une fois : plus de « solde » dans les articles, et la caution n'est pas une somme acquise */
+  const toutRegle = t => t.replace('en même temps que le solde du séjour, par virement reçu avant l\'arrivée', 'en même temps que le prix du séjour, par virement')
+    .replace('les sommes versées restent acquises au Bailleur', 'les sommes versées restent acquises au Bailleur, sauf la caution, qui est restituée au Preneur')
+    .replace('ou versée par virement avec le solde', 'ou versée par virement avant l\'arrivée');
   const aujourdHui = new Date(Date.now() + 3600e3).toISOString().slice(0, 10);
   return {
     ref: row.ref, version: (d.adaptation && d.adaptation.version) || 1, bienNom: row.bienNom, date: aujourdHui,
@@ -155,7 +165,7 @@ function donneesContrat(row, d, pm, cfg, communication) {
     total: est.surDemande ? 0 : total, acompte, acomptePct: +cond.acomptePct || 30, soldeJours, soldeLimite, caution,
     titulaire: pm.titulaire || '', iban: pm.iban || '', bic: pm.bic || '', communication,
     lieu: condCfg.contratLieu || 'Bruxelles', nomHote: 'Maxine',
-    articles: (b.contrat || '[séjour]\n[prix]') + (d.adaptation && d.adaptation.conditions ? `\n# Conditions particulières\n${d.adaptation.conditions}\nEn cas de différence, ces conditions particulières l'emportent sur les autres articles du contrat.` : ''),
+    articles: (total > 0 && acompte >= total ? toutRegle : x => x)(b.contrat || '[séjour]\n[prix]') + (d.adaptation && d.adaptation.conditions ? `\n# Conditions particulières\n${d.adaptation.conditions}\nEn cas de différence, ces conditions particulières l'emportent sur les autres articles du contrat.` : ''),
     signature: pm.signature || '', signatureDim: pm.signatureDim || null,
     champs: { capacite: b.max || '', caution, bien: row.bienNom }
   };
@@ -261,6 +271,11 @@ if (cond.annulationJours && cond.annulationPartielleJours == null && cfg.conditi
 conditionsDuJour(cond, row.arrivee || '');
 d.conditions = cond;
 const total = +row.total || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte);
+/* Tout en une fois (arrivée proche, ou acompte égal au total) : séjour et caution dans le même virement */
+const cautionSej = +d.caution || 0, tout = total > 0 && acompte >= total, aPayer = tout ? total + cautionSej : acompte;
+const avecCaution = tout && cautionSej > 0 ? ', caution comprise' : '';
+const lePaiement = tout ? 'le paiement' : 'l\'acompte', LePaiement = tout ? 'Le paiement' : 'L\'acompte', votrePaiement = tout ? 'votre paiement' : 'votre acompte';
+const detailPaiement = tout ? (cautionSej > 0 ? `séjour ${eur(total)} et caution ${eur(cautionSej)}` : 'séjour complet') : `${esc(cond.acomptePct || 30)} % du séjour`;
 const quand = qd(row.arrivee, row.depart);
 /* Même objet du début à la fin : les mails d'une demande restent dans une seule conversation */
 const nomObjet = String(nom || '').replace(/[\[\]\r\n]/g, '').trim().slice(0, 60) || 'Bonjour', lieuObjet = row.bien === 'appartement' ? 'Piles' : row.bien === 'villa' ? 'Alicante' : 'Maxine Resort';
@@ -284,7 +299,7 @@ const resumeAdaptation = () => {
   if (!ad) return '';
   const l = [];
   if (ad.total != null) l.push(`Total du séjour : <b>${eur(total)}</b>`);
-  if (ad.acompte != null || ad.total != null) l.push(`Acompte : <b>${eur(acompte)}</b>`);
+  if (ad.acompte != null || ad.total != null) l.push(tout ? `À payer en une fois : <b>${eur(aPayer)}</b>${avecCaution}` : `Acompte : <b>${eur(acompte)}</b>`);
   if (ad.caution != null) l.push(`Caution : <b>${eur(d.caution)}</b>`);
   if (ad.personnes) l.push(`Voyageurs : <b>${esc(ad.personnes)}</b> (le contrat a une ligne par voyageur)`);
   if (ad.conditions) l.push(`Conditions particulières ajoutées au contrat :<br><i>${esc(ad.conditions).replace(/\n/g, '<br>')}</i>`);
@@ -305,33 +320,33 @@ const mailsValidationClient = () => {
   let paiement = '';
   const tdP = `padding:4px 14px 4px 0;font-family:${SANS};font-size:13px;color:#7a7368;vertical-align:top;white-space:nowrap`, tdV = `padding:4px 0;font-family:${SERIF};font-size:15px;color:#141618`;
   if (acompte > 0 && aPm) {
-    const epc = ['BCD', '002', '1', 'SCT', pm.bic || '', pm.titulaire, pm.iban, 'EUR' + acompte.toFixed(2), '', '', communication].join('\n');
+    const epc = ['BCD', '002', '1', 'SCT', pm.bic || '', pm.titulaire, pm.iban, 'EUR' + aPayer.toFixed(2), '', '', communication].join('\n');
     const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(epc);
-    paiement = bloc(`<p style="${P};margin:0 0 12px;font-size:19px;color:#141618"><b>Acompte à verser : ${eur(acompte)}</b> <span style="font-size:14px;color:#7a7368">(${esc(cond.acomptePct || 30)} % du séjour)</span></p>
+    paiement = bloc(`<p style="${P};margin:0 0 12px;font-size:19px;color:#141618"><b>${tout ? 'À payer' : 'Acompte à verser'} : ${eur(aPayer)}</b> <span style="font-size:14px;color:#7a7368">(${detailPaiement})</span></p>
 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="${tdP}">Titulaire</td><td style="${tdV}">${esc(pm.titulaire)}</td></tr><tr><td style="${tdP}">IBAN</td><td style="${tdV}"><b>${esc(pm.iban.replace(/(.{4})/g, '$1 ').trim())}</b></td></tr>${pm.bic ? `<tr><td style="${tdP}">BIC</td><td style="${tdV}">${esc(pm.bic)}</td></tr>` : ''}<tr><td style="${tdP}">Communication</td><td style="${tdV}"><b>${esc(communication)}</b></td></tr></table>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td class="mr-q" style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Vous pouvez aussi scanner ce QR code avec votre application bancaire : le virement est déjà rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, avec la même communication.` : ''}</p></td><td class="mr-q" width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, 'Règlement de l\'acompte');
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td class="mr-q" style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Vous pouvez aussi scanner ce QR code avec votre application bancaire : le virement est déjà rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, avec la même communication.` : ''}</p></td><td class="mr-q" width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, tout ? 'Règlement du séjour' : 'Règlement de l\'acompte');
   } else if (acompte > 0) {
-    paiement = bloc(`<p style="${P};margin:0"><b>Acompte à verser : ${eur(acompte)}</b> (${esc(cond.acomptePct || 30)} % du séjour). Je vous envoie les coordonnées de virement dans un autre mail.</p>`, 'Règlement de l\'acompte');
+    paiement = bloc(`<p style="${P};margin:0"><b>${tout ? 'À payer' : 'Acompte à verser'} : ${eur(aPayer)}</b> (${detailPaiement}). Je vous envoie les coordonnées de virement dans un autre mail.</p>`, tout ? 'Règlement du séjour' : 'Règlement de l\'acompte');
   } else {
     paiement = bloc(`<p style="${P};margin:0">Pour ces dates, le prix est sur demande. Je vous envoie le montant et l'acompte dans un autre mail.</p>`, 'Tarif');
   }
   const signeur = pm.bailleur ? esc(pm.bailleur) : '';
   const etape = (n, h) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px"><tr><td width="38" style="vertical-align:top"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:#141618;color:#C8A868;text-align:center;font-family:${SERIF};font-size:15px">${n}</div></td><td style="vertical-align:top;font-family:${SERIF};font-size:16px;line-height:1.6;color:#2a2c2e">${h}</td></tr></table>`;
   const etapes = bloc(
-    (acompte > 0 ? etape(1, `<b>Versez l'acompte de</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(acompte)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${esc(cond.acomptePct || 30)} % du séjour, par virement${pm.wero ? ' ou par Wero' : ''}. Les coordonnées sont juste en dessous.</span>`) : '')
+    (acompte > 0 ? etape(1, `<b>${tout ? 'Payez votre séjour' : 'Versez l\'acompte de'}</b><br><span style="font-size:30px;line-height:1.3;color:#141618;font-family:${SERIF}">${eur(aPayer)}</span><br><span style="font-family:${SANS};font-size:13px;color:#7a7368">${tout ? detailPaiement.charAt(0).toUpperCase() + detailPaiement.slice(1) : detailPaiement}, par virement${pm.wero ? ' ou par Wero' : ''}. Les coordonnées sont juste en dessous.</span>`) : '')
     + etape(acompte > 0 ? 2 : 1, `<b>Signez le contrat joint à ce mail.</b><br>Il est déjà rempli${preSigne ? ` et <b>signé par ${signeur}</b>` : ''}. Ajoutez votre numéro de passeport et votre adresse, écrivez « Lu et approuvé », signez, puis renvoyez-le-moi en réponse à ce mail. Une photo suffit.`)
-    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Vos dates sont en option : je les garde pour vous et personne d'autre ne peut les demander. Dès que votre acompte arrive, je vous confirme la réservation.</p>`,
+    + `<p style="margin:4px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Vos dates sont en option : je les garde pour vous et personne d'autre ne peut les demander. Dès que ${votrePaiement} arrive, je vous confirme la réservation.</p>`,
     'Pour confirmer votre réservation');
   const mot = ad && ad.message ? bloc(`<p style="${P};margin:0;font-style:italic">${esc(ad.message).replace(/\n/g, '<br>')}</p>`, 'Un mot pour vous') : '';
-  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Votre contrat est prêt', sujet: 'Contrat et acompte', apercu: acompte > 0 ? `Le contrat est en pièce jointe, et l'acompte est de ${eur(acompte)}.` : 'Le contrat est en pièce jointe.', corps:
+  mails.push({ joindreContrat: true, to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Votre contrat est prêt', sujet: tout ? 'Contrat et paiement' : 'Contrat et acompte', apercu: acompte > 0 ? `Le contrat est en pièce jointe, et ${lePaiement} est de ${eur(aPayer)}.` : 'Le contrat est en pièce jointe.', corps:
     p(`Bonjour ${esc(prenom)},`) + p(`Voici le contrat pour votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)}.`)
     + mot + p(acompte > 0 ? 'Il vous reste deux choses à faire :' : 'Il vous reste à le signer :') + etapes + paiement + bloc(recapSejour(d, row), 'Votre séjour')
     + modalitesSolde(d, pm, total, acompte) + p('Une question ? Répondez à ce mail.') + signature(R.nomHote) }) });
-  mails.push({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: R.proprietaireEmail, subject: objetProprio, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', apercu: 'Contrat envoyé. Le bouton « J\'ai reçu l\'acompte » est dans ce mail.', pied: 'Envoyé par le site. ', corps:
-    p(`<b>${esc(nom)}</b> vient de recevoir le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour un acompte de <b>${eur(acompte)}</b>` : ''}. Votre copie du contrat est en pièce jointe.`)
+  mails.push({ joindreContrat: true, nomContrat: nomFichierProprio, to: R.proprietaireEmail, replyTo: R.proprietaireEmail, subject: objetProprio, html: env({ kicker: 'Espace propriétaires', titre: `Contrat envoyé à ${esc(nom)}`, sujet: 'Contrat envoyé', apercu: 'Contrat envoyé. Le bouton à cliquer quand l\'argent arrive est dans ce mail.', pied: 'Envoyé par le site. ', corps:
+    p(`<b>${esc(nom)}</b> vient de recevoir le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour ${tout ? 'un paiement' : 'un acompte'} de <b>${eur(aPayer)}</b>${avecCaution}` : ''}. Votre copie du contrat est en pièce jointe.`)
     + bloc(recapSejour(d, row), 'Le séjour')
-    + p(`Quand l'acompte est sur votre compte, cliquez sur le bouton : ${esc(prenom)} reçoit sa confirmation et les dates sont bloquées sur le site.`)
-    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), 'J\'ai reçu l\'acompte')}</div>`
+    + p(`Quand ${lePaiement} est sur votre compte, cliquez sur le bouton : ${esc(prenom)} reçoit sa confirmation et les dates sont bloquées sur le site.`)
+    + `<div style="margin:6px 0 18px">${btn(lien('acompte'), `J'ai reçu ${lePaiement}`)}</div>`
     + boutonLiberer() }) });
 };
 /* Dates déjà prises ou en option pour quelqu'un d'autre (calendrier du site, lu à l'instant) : on ne promet pas deux fois la même maison */
@@ -357,14 +372,14 @@ if ((action === 'accepter' && !demanderPrix) || action === 'accepter_prix') {
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: `Bonne nouvelle ${esc(prenom)}, c'est libre`, sujet: 'Bonne nouvelle', apercu: 'Je garde vos dates et je vous envoie le contrat très vite.', corps:
     p(`Bonjour ${esc(prenom)},`) + p(`<b>${esc(row.bienNom)}</b> est libre ${esc(quand)}, et ce sera un plaisir de vous y accueillir.`)
     + (ad && ad.total != null ? p(`Comme convenu, le séjour est à <b>${eur(total)}</b>, TVA comprise.`) : '')
-    + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">Pour réserver, je vous demande un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> :</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(acompte)}</p>` : '')
+    + bloc((acompte > 0 ? `<p style="${P};margin:0 0 6px">${tout ? `${cond.toutDeSuite ? 'Comme votre arrivée est proche, le' : 'Le'} séjour se paie <b>en une fois</b>${avecCaution} :` : `Pour réserver, je vous demande un <b>acompte de ${esc(cond.acomptePct || 30)} %</b> :`}</p><p style="margin:0 0 14px;font-family:${SERIF};font-size:30px;line-height:1.3;color:#141618">${eur(aPayer)}</p>` : '')
       + `<p style="${P};margin:0">Je relis votre <b>contrat</b> et je vous l'envoie dans un second mail, avec les <b>coordonnées bancaires</b>. Comptez quelques heures, au plus tard demain.</p>`
-      + `<p style="${P};margin:14px 0 0">En attendant, <b>vos dates sont en option</b> : je les garde pour vous et personne d'autre ne peut les demander. La réservation est définitive dès que l'acompte est arrivé.</p>`
+      + `<p style="${P};margin:14px 0 0">En attendant, <b>vos dates sont en option</b> : je les garde pour vous et personne d'autre ne peut les demander. La réservation est définitive dès que ${lePaiement} est arrivé.</p>`
       + (acompte > 0 ? `<p style="margin:10px 0 0;font-family:${SANS};font-size:13px;line-height:1.6;color:#5a554c">Attendez ce second mail avant de faire le virement : vous y trouverez l'IBAN et la communication à indiquer.</p>` : ''), 'La suite')
     + bloc(recapSejour(d, row), 'Votre séjour')
     + p('Une question ? Répondez à ce mail.') + signature(R.nomHote) }) });
-  mails.push(mailVerification(`Le contrat de ${esc(nom)} est à relire`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. ${esc(prenom)} sait que c'est libre${acompte > 0 ? `, que l'acompte est de <b>${eur(acompte)}</b>` : ''} et que le contrat arrive. <b>Il ne part que quand vous cliquez sur « Envoyer ».</b> Sur le site, les dates sont déjà en option.`));
-  html = page('C\'est noté', `<b>${esc(nom)}</b> vient de recevoir la bonne nouvelle${acompte > 0 ? `, avec le montant de l'acompte (${eur(acompte)})` : ''}. Le contrat est dans votre boîte mail : relisez-le, puis envoyez-le ou adaptez-le.`, true);
+  mails.push(mailVerification(`Le contrat de ${esc(nom)} est à relire`, `Vous avez accepté la demande de <b>${esc(nom)}</b>. ${esc(prenom)} sait que c'est libre${acompte > 0 ? `, ${tout ? `qu'il y a <b>${eur(aPayer)}</b> à payer en une fois${avecCaution}` : `que l'acompte est de <b>${eur(acompte)}</b>`}` : ''} et que le contrat arrive. <b>Il ne part que quand vous cliquez sur « Envoyer ».</b> Sur le site, les dates sont déjà en option.`));
+  html = page('C\'est noté', `<b>${esc(nom)}</b> vient de recevoir la bonne nouvelle${acompte > 0 ? `, avec le montant ${tout ? 'à payer' : 'de l\'acompte'} (${eur(aPayer)})` : ''}. Le contrat est dans votre boîte mail : relisez-le, puis envoyez-le ou adaptez-le.`, true);
 } else if (action === 'adapter' || action === 'enregistrer' || demanderPrix) {
   if (statut === 'acceptee' || statut === 'acompte_recu') return ko('Contrat déjà envoyé', `Le contrat de ${esc(nom)} est déjà parti. Pour un changement, écrivez à ${esc(prenom)}.`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée. Pour revenir dessus, écrivez à ${esc(prenom)}.`);
@@ -388,7 +403,7 @@ if ((action === 'accepter' && !demanderPrix) || action === 'accepter_prix') {
   const formHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titreForm}</title></head><body style="margin:0;background:#141618;color:#f6f2ea;font-family:${SERIF}"><div style="max-width:560px;margin:6vh auto;padding:28px"><div style="text-align:center"><img src="${site}/assets/mail/logo-vertical-or.png" width="120" alt="Maxine Resort" style="width:120px;height:auto"><h1 style="font-weight:normal;font-size:28px;margin:22px 0 8px">${titreForm}</h1><p style="color:#ddd;line-height:1.6;margin:0 0 26px">${esc(nom)} · ${esc(row.bienNom)}<br>${esc(quand)}</p></div>
 <form method="get" action="${esc(base)}"><input type="hidden" name="ref" value="${esc(row.ref)}"><input type="hidden" name="j" value="${esc(row.jeton)}"><input type="hidden" name="a" value="${direct ? 'accepter_prix' : 'enregistrer'}">
 ${champ('total', 'Total du séjour (€)', total > 0 ? total : '', estO.surDemande ? 'Prix « sur demande » : indiquez le prix convenu, TVA comprise.' : `Prix calculé par le site : ${eur(totalSite)}, TVA comprise. Changez-le pour une remise ou un prix convenu.`)}
-${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total${acompte > 0 ? ` (actuellement ${eur(acompte)})` : ''}.`, acompte > 0 ? String(acompte) : '')}
+${champ('acompte', 'Acompte (€)', ad && ad.acompte != null ? ad.acompte : '', (dOrig.conditions || {}).toutDeSuite ? 'L\'arrivée est proche : laissez vide pour que tout soit payé en une fois, ou écrivez un acompte.' : `Laissez vide pour ${esc((dOrig.conditions || {}).acomptePct || 30)} % du total${acompte > 0 ? ` (actuellement ${eur(acompte)})` : ''}.`, acompte > 0 ? String(acompte) : '')}
 ${champ('personnes', 'Nombre de voyageurs', row.personnes || '', 'Le contrat prévoit une ligne par voyageur (nom, date de naissance, pièce d\'identité). Si le nombre change le prix, adaptez aussi le total.' + aideSupp)}
 ${champ('caution', 'Caution (€)', +d.caution > 0 ? d.caution : '', 'Versée avec le solde, rendue après l\'état des lieux.')}
 ${zone('conditions', 'Condition particulière (dans le contrat)', (ad && ad.conditions) || '', 'Ajoutée au contrat comme article « Conditions particulières ». Exemple : animal accepté, arrivée tardive offerte, lit bébé fourni.')}
@@ -403,10 +418,10 @@ ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message
   nouveauStatut = 'acceptee';
   contrat = donneesContrat(row, d, pm, cfg, communication);
   mailsValidationClient();
-  html = page('Contrat envoyé', `<b>${esc(nom)}</b> a reçu le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour un acompte de ${eur(acompte)}` : ''}. Vous avez une copie dans votre boîte mail, avec le bouton à cliquer quand l'acompte arrive.`, true);
+  html = page('Contrat envoyé', `<b>${esc(nom)}</b> a reçu le contrat et vos coordonnées bancaires${acompte > 0 ? `, pour ${tout ? 'un paiement' : 'un acompte'} de ${eur(aPayer)}${avecCaution}` : ''}. Vous avez une copie dans votre boîte mail, avec le bouton à cliquer quand ${lePaiement} arrive.`, true);
 } else if (action === 'refuser') {
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a déjà été refusée.`);
-  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
+  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `${LePaiement} de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
   if (statut === 'a_verifier' || statut === 'acceptee') bloque = { bien: row.bien, ref: row.ref, retirer: true };
   nouveauStatut = 'refusee';
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Ces dates ne sont pas possibles', sujet: 'Votre demande', apercu: 'Si vos dates peuvent bouger, dites-le-moi.', corps:
@@ -416,7 +431,7 @@ ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message
 } else if (action === 'liberer' || action === 'liberer_ok') {
   if (statut === 'option_retiree') return ko('Option déjà retirée', `L'option de ${esc(nom)} a déjà été retirée : les dates sont libres sur le site.`);
   if (statut === 'refusee') return ko('Déjà refusé', `La demande de ${esc(nom)} a été refusée : il n'y a pas d'option sur ces dates.`);
-  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `L'acompte de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
+  if (statut === 'acompte_recu') return ko('Séjour déjà confirmé', `${LePaiement} de ${esc(nom)} a été marqué comme reçu. Pour annuler, écrivez à ${esc(prenom)}.`);
   if (statut !== 'a_verifier' && statut !== 'acceptee') return ko('Pas d\'option', `La demande de ${esc(nom)} n'a pas encore été acceptée : il n'y a pas d'option à retirer.`);
   if (action === 'liberer') {
     /* Page de confirmation : rien ne change tant que le propriétaire n'a pas cliqué (évite les clics accidentels ou les liens ouverts par un antivirus). */
@@ -426,7 +441,7 @@ ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message
   nouveauStatut = 'option_retiree';
   bloque = { bien: row.bien, ref: row.ref, retirer: true };
   mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Vos dates ne sont plus en option', sujet: 'Votre option', apercu: 'Si vous voulez toujours venir, dites-le-moi.', corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`Je vous gardais <b>${esc(row.bienNom)}</b> ${esc(quand)} en attendant votre acompte. Je ne l'ai pas reçu, alors j'ai remis ces dates en ligne.`)
+    p(`Bonjour ${esc(prenom)},`) + p(`Je vous gardais <b>${esc(row.bienNom)}</b> ${esc(quand)} en attendant ${votrePaiement}. Je ne l'ai pas reçu, alors j'ai remis ces dates en ligne.`)
     + p('Si c\'est un oubli ou si vous voulez toujours venir, répondez à ce mail. Si c\'est encore libre, on reprend votre réservation.') + signature(R.nomHote) }) });
   mails.push({ to: R.proprietaireEmail, replyTo: R.proprietaireEmail, subject: objetProprio, html: env({ kicker: 'Espace propriétaires', titre: `L'option de ${esc(nom)} est retirée`, sujet: 'Option retirée', apercu: 'Option retirée, les dates sont de nouveau libres.', pied: 'Envoyé par le site. ', corps:
     p(`Les dates ${esc(quand)} sont de nouveau libres sur le site, d'ici deux minutes environ. ${esc(prenom)} a reçu un mot poli.`) + bloc(recapSejour(d, row), 'Le séjour') }) });
@@ -438,14 +453,14 @@ ${zone('message', `Un mot pour ${esc(prenom)} (dans le mail)`, (ad && ad.message
   nouveauStatut = 'acompte_recu';
   const fin = new Date(row.depart + 'T12:00:00Z'); fin.setUTCDate(fin.getUTCDate() - 1);
   bloque = row.bien && row.arrivee && row.depart ? { bien: row.bien, debut: row.arrivee, fin: fin.toISOString().slice(0, 10), note: `Réservé ${row.ref}`, ref: row.ref } : null;
-  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Votre séjour est confirmé', sujet: 'Séjour confirmé', apercu: 'J\'ai bien reçu votre acompte, merci.', corps:
-    p(`Bonjour ${esc(prenom)},`) + p(`J'ai bien reçu votre acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}, merci ! Votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)} est <b>confirmé</b>.${total > 0 ? ' Voici ce qu\'il reste à régler :' : ''}`)
+  mails.push({ to: row.email, replyTo: R.proprietaireEmail, subject: objetClient, html: env({ hero, titre: 'Votre séjour est confirmé', sujet: 'Séjour confirmé', apercu: `J'ai bien reçu ${votrePaiement}, merci.`, corps:
+    p(`Bonjour ${esc(prenom)},`) + p(`J'ai bien reçu ${votrePaiement}${acompte > 0 ? ` de <b>${eur(aPayer)}</b>${avecCaution}` : ''}, merci ! Votre séjour à <b>${esc(row.bienNom)}</b> ${esc(quand)} est <b>confirmé</b>.${tout ? ' Tout est réglé, vous n\'avez plus rien à payer pour le séjour.' : total > 0 ? ' Voici ce qu\'il reste à régler :' : ''}`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Votre séjour') + modalitesSolde(d, pm, total, acompte)
     + p('Si vous ne m\'avez pas encore renvoyé le <b>contrat signé</b>, envoyez-le en réponse à ce mail (une photo suffit).') + p('Je vous recontacte quelques jours avant votre arrivée pour organiser l\'accueil.') + signature(R.nomHote) }) });
-  mails.push({ to: R.proprietaireEmail, replyTo: R.proprietaireEmail, subject: objetProprio, html: env({ kicker: 'Espace propriétaires', titre: `Le séjour de ${esc(nom)} est confirmé`, sujet: 'Séjour confirmé', apercu: 'Acompte reçu, séjour confirmé, dates bloquées sur le site.', pied: 'Envoyé par le site. ', corps:
-    p(`Vous avez reçu l'acompte${acompte > 0 ? ` de <b>${eur(acompte)}</b>` : ''}. ${esc(prenom)} vient de recevoir sa confirmation${bloque ? ', et les dates sont bloquées sur le site' : ''}.`)
+  mails.push({ to: R.proprietaireEmail, replyTo: R.proprietaireEmail, subject: objetProprio, html: env({ kicker: 'Espace propriétaires', titre: `Le séjour de ${esc(nom)} est confirmé`, sujet: 'Séjour confirmé', apercu: (tout ? 'Paiement reçu' : 'Acompte reçu') + ', séjour confirmé, dates bloquées sur le site.', pied: 'Envoyé par le site. ', corps:
+    p(`Vous avez reçu ${lePaiement}${acompte > 0 ? ` de <b>${eur(aPayer)}</b>${avecCaution}` : ''}. ${esc(prenom)} vient de recevoir sa confirmation${bloque ? ', et les dates sont bloquées sur le site' : ''}.`)
     + bloc(recapSejour(d, row, { acompteRecu: true }), 'Le séjour')
-    + (total > 0 ? p(`Il vous reste à recevoir <b>${eur(solde)}</b>${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)}` : ''}, par virement avant l'arrivée.`) : '') }) });
+    + (tout ? p(`Tout est payé${cautionSej > 0 ? `. Pensez à rendre la caution de ${eur(cautionSej)} après l'état des lieux` : ''}.`) : total > 0 ? p(`Il vous reste à recevoir <b>${eur(solde)}</b>${+d.caution > 0 ? `, plus la caution de ${eur(d.caution)}` : ''}, par virement avant l'arrivée.`) : '') }) });
   html = page('Séjour confirmé', `${esc(nom)} vient de recevoir sa confirmation${bloque ? `, et les dates ${esc(quand)} sont bloquées sur le site` : ''}. Vous avez un récapitulatif dans votre boîte mail.`, true);
 } else {
   return ko('Action inconnue', 'Ce lien est incomplet. Utilisez les boutons du mail.');

@@ -244,13 +244,16 @@ function contratPDF(c) {
     ligneMontant(c.tvaPct > 0 ? 'Total du séjour, TVA comprise' : 'Total du séjour', eurPdf(c.total), { total: true, gras: true, size: 11.2, h: 22 });
     if (c.tvaPct > 0) ligneMontant(`dont TVA espagnole ${c.tvaPct} %`, eurPdf(c.tvaMontant), { color: C_GRIS, size: 9.2, h: 16 });
     y -= 6;
-    if (c.acompte > 0) {
+    const tout = c.acompte >= c.total;
+    if (c.acompte > 0 && !tout) {
       ligneMontant(`Acompte à la réservation (${c.acomptePct} %)`, eurPdf(c.acompte), { gras: true });
       ligneMontant('Solde du séjour', eurPdf(c.total - c.acompte), { note: c.soldeLimite ? `au plus tard le ${fLong(c.soldeLimite)}` : '' });
     }
-    if (c.caution > 0) ligneMontant('Caution (restituée après le séjour, voir article suivant)', eurPdf(c.caution), { sansFilet: true });
+    if (c.caution > 0) ligneMontant('Caution (restituée après le séjour, voir article suivant)', eurPdf(c.caution), { sansFilet: !tout });
+    if (tout) ligneMontant('À payer en une fois, à la réservation', eurPdf(c.total + (c.caution || 0)), { gras: true, sansFilet: true });
     y -= 10;
-    para(`La réservation devient ferme à réception de l'acompte. Le solde${c.caution > 0 ? ' et la caution sont réglés ensemble' : ' est réglé'} par virement reçu au plus tard ${c.soldeJours ? `${c.soldeJours} jours avant l'arrivée` : 'avant l\'arrivée'}${c.soldeLimite ? ` (le ${fLong(c.soldeLimite)})` : ''}.`);
+    if (tout) para(`Le séjour${c.caution > 0 ? ' et la caution sont réglés' : ' est réglé'} en une seule fois, par virement, à la réservation. La réservation devient ferme à réception de ce paiement.`);
+    else para(`La réservation devient ferme à réception de l'acompte. Le solde${c.caution > 0 ? ' et la caution sont réglés ensemble' : ' est réglé'} par virement reçu au plus tard ${c.soldeJours ? `${c.soldeJours} jours avant l'arrivée` : 'avant l\'arrivée'}${c.soldeLimite ? ` (le ${fLong(c.soldeLimite)})` : ''}.`);
     if (c.iban) {
       const lignes = [['Titulaire', c.titulaire], ['IBAN', c.iban.replace(/(.{4})/g, '$1 ').trim()], c.bic ? ['BIC', c.bic] : null, ['Communication', c.communication]].filter(Boolean);
       const h = 22 + lignes.length * 15 + 8;

@@ -88,7 +88,7 @@
     const faq = $("#faq-conditions");
     if (faq && BIEN) {
       const b = B[BIEN];
-      faq.textContent = `${k.tvaPct > 0 ? `Tous les prix affichés comprennent la TVA espagnole de ${k.tvaPct} %. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation ; le solde${b.caution ? `, avec la caution de ${eur(b.caution)} (restituée après l’état des lieux),` : ""} se règle par virement ${k.soldeJours} jours avant l’arrivée. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s’applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
+      faq.textContent = `${k.tvaPct > 0 ? `Tous les prix affichés comprennent la TVA espagnole de ${k.tvaPct} %. ` : ""}Un acompte de ${k.acomptePct} % confirme la réservation ; le solde${b.caution ? `, avec la caution de ${eur(b.caution)} (restituée après l’état des lieux),` : ""} se règle par virement ${k.soldeJours} jours avant l’arrivée. Si l’arrivée est plus proche, tout se paie en une fois à la confirmation. ${annulTxt(k)} Arrivée ${k.arrivee}, départ ${k.depart}${(k.supplements && ((k.supplements.arriveeTardive||{}).prix > 0 || (k.supplements.departMatinal||{}).prix > 0)) ? " (un supplément s’applique pour une arrivée ou un départ en dehors de ces horaires, voir les tarifs)" : ""}.${k.texteLibre ? " " + k.texteLibre : ""}`;
     }
     if (BIEN) { tableauTarifs(); preselection(); initCalendrier(); dessinerOptions(); estimer(); }
     initFinder(); dessinerAvis();
@@ -111,7 +111,7 @@
       <div><b>*Pour ${esc(b.persInclus)} personnes</b>${(CFG.conditions || {}).tvaPct > 0 ? `TVA espagnole de ${esc(CFG.conditions.tvaPct)} % comprise. ` : ""}Au-delà, comptez ${eur(HM.ttc(b.supplementPers))} par personne et par nuit, jusqu’à ${esc(b.max)} personnes.</div>
       ${b.remiseLongue && +b.remiseLongue.pct > 0 && +b.remiseLongue.nuits > 0 ? `<div><b>Séjour long</b>${esc(b.remiseLongue.pct)} % de remise sur la location dès ${esc(b.remiseLongue.nuits)} nuits (deux semaines), calculée automatiquement.</div>` : ""}
       <div><b>Caution</b>${b.caution ? eur(b.caution) + ", versée avec le solde et restituée après l’état des lieux." : "Aucune caution demandée."}</div>
-      <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l’arrivée.</div>
+      <div><b>Réservation</b>Acompte de ${esc(CFG.conditions.acomptePct)} % à la confirmation, solde ${esc(CFG.conditions.soldeJours)} jours avant l’arrivée. Si l’arrivée est plus proche, tout se paie en une fois.</div>
       <div><b>Horaires</b>Arrivée ${esc(CFG.conditions.arrivee)}, départ ${esc(CFG.conditions.depart)}. ${esc(listeSupplements(b).join(" "))}</div>${b.fraisMenage > 0 ? `<div><b>Ménage</b>Ménage de fin de séjour : ${eur(HM.ttc(b.fraisMenage))} par séjour, ajouté à l’estimation.</div>` : ""}${b.noteTarifs ? `<div><b>Bon à savoir</b>${esc(b.noteTarifs)}</div>` : ""}`;
   }
 
@@ -231,7 +231,7 @@
         $$("[data-lien]", carte).forEach(l => { l.href = url; });
         box.classList.add("show"); box.classList.remove("non");
         if (p > b.max) { box.classList.add("non"); box.innerHTML = `<div><b>Trop petit pour ${p}</b><span>${b.max} personnes maximum.</span></div>`; continue; }
-        if (e.bloquees) { box.classList.add("non"); box.innerHTML = e.enOption === e.bloquees ? `<div><b>En option pour un autre voyageur</b><span>Nous lui avons dit oui et attendons son acompte. Si les dates se libèrent, nous pouvons vous prévenir : écrivez-nous.</span></div>` : `<div><b>Déjà réservé sur ces dates</b><span>Essayez d’autres dates, ou écrivez-nous.</span></div>`; continue; }
+        if (e.bloquees) { box.classList.add("non"); box.innerHTML = e.enOption === e.bloquees ? `<div><b>En option, pas encore réservé</b><span>Un autre voyageur doit encore payer. Si ces dates vous plaisent, ne tardez pas : nous prévenons les intéressés dans l’ordre des messages.</span></div><a class="btn btn-accent btn-sm" href="${url}">Être prévenu</a>` : `<div><b>Déjà réservé sur ces dates</b><span>Essayez d’autres dates, ou écrivez-nous.</span></div>`; continue; }
         libres++;
         if (e.nuits < e.minNuits) { libres--; box.classList.add("non"); box.innerHTML = `<div><b>Minimum ${e.minNuits} nuits</b><span>Ce logement se loue à partir de ${e.minNuits} nuits sur ces dates. Pour un cas particulier, écrivez-nous.</span></div>`; continue; }
         if (e.surDemande) { box.innerHTML = `<div><b>Prix sur demande</b><span>${e.nuits} nuits, ${p} personne${p > 1 ? "s" : ""} · envoyez-nous vos dates, nous vous répondons avec un prix.</span></div><a class="btn btn-accent btn-sm" href="${url}">Choisir ces dates</a>`; continue; }
@@ -256,15 +256,32 @@
 
   /* ---------- estimation ---------- */
   function personnes() { return (+($("#f-ad")?.value) || 0) + (+($("#f-enf")?.value) || 0); }
+  /* Dates en option : le formulaire de contact s’ouvre avec le message déjà écrit */
+  let motAuto = "";
+  function prevenir() {
+    const msg = $("#c-msg"), sujet = $("#c-sujet"), nom = $("#c-nom"), mail = $("#c-mail"); if (!msg) return;
+    if (!msg.value.trim() || msg.value === motAuto) { const n = personnes(); msg.value = motAuto = `Je suis intéressé(e) par ${CFG.biens[BIEN].nom}, du ${fmtLong(selIn)} au ${fmtLong(selOut)}, pour ${n} personne${n > 1 ? "s" : ""}. Ces dates sont en option : pouvez-vous me prévenir si elles se libèrent ?`; }
+    if (sujet) { const o = [...sujet.options].find(x => /^Disponibilités/.test(x.textContent)); if (o) sujet.value = o.value; }
+    if (nom && !nom.value) nom.value = $("#f-nom")?.value || ""; if (mail && !mail.value) mail.value = $("#f-mail")?.value || "";
+    $("#form-contact").scrollIntoView({ behavior: "smooth", block: "center" });
+    (nom && !nom.value ? nom : mail && !mail.value ? mail : msg).focus({ preventScroll: true });
+  }
+  /* Arrivée trop proche pour un solde séparé : tout se paie en une fois */
+  const toutEnUneFois = a => { const j = +(CFG.conditions || {}).soldeJours || 0; return j > 0 && validDate(a) && Math.round((Date.parse(a) - Date.parse(aujISO)) / 864e5) <= j; };
   function estimer() {
     const box = $("#estim"); if (!box) return;
     const b = CFG.biens[BIEN], pers = personnes();
     const e = HM.estimer(b, selIn, selOut, pers, optionsChoisies());
-    const warn = $("#estim-warn"); warn.textContent = ""; warn.classList.remove("fort");
+    const warn = $("#estim-warn"); warn.textContent = ""; warn.classList.remove("fort", "option");
     const envoi = document.querySelector('#form-demande [type="submit"]'); if (envoi) { envoi.disabled = false; envoi.title = ""; }
     const bloquer = (texte, titre) => { warn.classList.add("fort"); warn.textContent = texte; if (envoi) { envoi.disabled = true; envoi.title = titre; } };
     const prises = e && e.bloquees;
-    if (prises) bloquer(e.enOption === e.bloquees ? "Ces dates sont en option : nous avons dit oui à un autre voyageur et attendons son acompte. Elles ne sont donc pas réservables pour l’instant. Si elles se libèrent, nous pouvons vous prévenir : écrivez-nous via le formulaire de contact." : "Une partie de ces dates est déjà réservée. Choisissez d’autres dates dans le calendrier, ou écrivez-nous via le formulaire de contact.", "Dates indisponibles");
+    if (prises && e.enOption === e.bloquees) {
+      bloquer("", "Dates en option");
+      warn.classList.add("option");
+      warn.innerHTML = `<b>Ces dates sont en option, pas encore réservées.</b> Un autre voyageur doit encore payer. S’il ne le fait pas, elles se libèrent. Ne tardez pas : nous prévenons les intéressés dans l’ordre des messages.<button type="button" class="btn btn-accent btn-sm">Me prévenir si ça se libère</button>`;
+      warn.querySelector("button").addEventListener("click", prevenir);
+    } else if (prises) bloquer("Une partie de ces dates est déjà réservée. Choisissez d’autres dates dans le calendrier, ou écrivez-nous via le formulaire de contact.", "Dates indisponibles");
     else if (pers > b.max) bloquer(`Le logement accueille ${b.max} personnes au maximum.`, `Maximum ${b.max} personnes`);
     if (!e) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>Sélectionnez vos dates dans le calendrier</span><span></span></div>`; $("#estim-total").textContent = "—"; $("#estim-sous").textContent = ""; return; }
     if (e.surDemande) { $("#estim-lignes").innerHTML = `<div class="ligne"><span>${e.nuits} nuit${e.nuits > 1 ? "s" : ""} · ${fmtCourt(selIn)} → ${fmtCourt(selOut)}</span><span></span></div><div class="ligne"><span>Pour ces dates, le prix est établi sur demande${b.noteTarifs ? ". " + esc(b.noteTarifs) : ""}</span><span></span></div>${b.caution ? `<div class="ligne"><span>Caution restituée après le séjour</span><span>${eur(b.caution)}</span></div>` : ""}`; $("#estim-total").textContent = "Sur demande"; $("#estim-sous").textContent = "Envoyez votre demande, nous vous répondons avec un prix."; return; }
@@ -275,10 +292,11 @@
     if (e.remise > 0) lignes += `<div class="ligne"><span>Remise séjour long · ${e.remisePct} % dès ${e.remiseNuits} nuits</span><span>− ${eur(v.remise)}</span></div>`;
     (v.extras || []).forEach(x => { lignes += `<div class="ligne"><span>${esc(x.nom)}${x.unite === "nuit" ? ` · ${eur(x.prix)} × ${e.nuits} nuits` : ""}</span><span>${eur(x.montant)}</span></div>`; });
     if (e.menage > 0) lignes += `<div class="ligne"><span>Ménage de fin de séjour</span><span>${eur(v.menage)}</span></div>`;
-    if (b.caution) lignes += `<div class="ligne"><span>Caution, en plus du total, versée avec le solde et restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
+    if (b.caution) lignes += `<div class="ligne"><span>Caution, en plus du total, versée ${toutEnUneFois(selIn) ? "en même temps" : "avec le solde"} et restituée après le séjour</span><span>${eur(b.caution)}</span></div>`;
     $("#estim-lignes").innerHTML = lignes;
     $("#estim-total").textContent = eur(e.total);
     $("#estim-sous").textContent = `${e.tvaPct > 0 ? `Total TVA comprise (dont ${eur(e.tva)} de TVA à ${e.tvaPct} %) · ` : ""}soit ${eur(e.moyenne)} la nuit en moyenne · estimation, confirmée par nos soins`;
+    if (toutEnUneFois(selIn)) $("#estim-sous").textContent += `. Arrivée dans ${CFG.conditions.soldeJours} jours ou moins : si nous confirmons, le séjour${b.caution ? " et la caution se paient" : " se paie"} en une fois.`;
     if (prises || pers > b.max) return;
     if (e.nuits < e.minNuits) bloquer(`Séjour trop court : nous louons à partir de ${e.minNuits} nuits sur ces dates. Choisissez au moins ${e.minNuits} nuits pour envoyer une demande, ou écrivez-nous via le formulaire de contact pour un cas particulier.`, `Minimum ${e.minNuits} nuits`);
     else if (+b.nuitsSurDemande > 0 && e.nuits < +b.nuitsSurDemande) warn.textContent = `Séjour de ${e.nuits} nuits : accepté sur demande, selon le calendrier. Envoyez votre demande, nous vous confirmons rapidement.`;
