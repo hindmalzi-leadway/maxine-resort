@@ -8,6 +8,9 @@ const branche = $('Préparer la demande').isExecuted ? 'demande' : 'decision';
 const reglages = $(branche === 'demande' ? 'Réglages' : 'Réglages décision').first().json;
 const luxury = reglages.proprietaireEmail, gmail = reglages.testEmail;
 const ref = $(branche === 'demande' ? 'Préparer la demande' : 'Traiter la décision').first().json.ref;
+/* Conversations Gmail enregistrées au premier envoi : { c: { t: fil Gmail, m: Message-ID }, p: … } */
+let fils = {};
+if (branche === 'decision') { try { fils = JSON.parse($('Retrouver la demande').first().json.fils || '{}') || {}; } catch (e) { fils = {}; } }
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 const lignes = s => s.replace(/(.{76})/g, '$1\r\n');
 const propre = s => String(s || '').replace(/[\r\n]+/g, ' ').trim();
@@ -26,7 +29,8 @@ const items = $input.all();
 for (let i = 0; i < items.length; i++) {
   const m = items[i].json;
   const proprio = String(m.subject || '').startsWith('[Maxine Resort]');
-  const fil = `<${String(ref || 'site').toLowerCase()}.${proprio ? 'p' : 'c'}@maxineresort.com>`;
+  const connu = fils[proprio ? 'p' : 'c'] || {};
+  const fil = connu.m || `<${String(ref || 'site').toLowerCase()}.${proprio ? 'p' : 'c'}@maxineresort.com>`;
   const parLuxury = String(m.to).toLowerCase() === String(luxury).toLowerCase();
   /* Premier mail : il porte l'identifiant de la conversation. Les suivants y répondent. */
   const suite = branche === 'decision' ? [`In-Reply-To: ${fil}`, `References: ${fil}`] : parLuxury ? [`References: ${fil}`] : [`Message-ID: ${fil}`];
@@ -40,7 +44,7 @@ for (let i = 0; i < items.length; i++) {
     const nf = propre(bin.fileName || 'Contrat.pdf');
     mime += `Content-Type: multipart/mixed; boundary="${mix}"\r\n\r\n--${mix}\r\nContent-Type: multipart/alternative; boundary="${alt}"\r\n\r\n${corps}--${mix}\r\nContent-Type: application/pdf; name="${entete(nf)}"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename*=UTF-8''${encodeURIComponent(nf)}\r\n\r\n${lignes(pdf)}\r\n--${mix}--\r\n`;
   } else mime += `Content-Type: multipart/alternative; boundary="${alt}"\r\n\r\n${corps}`;
-  const it = { json: Object.assign({}, m, { parLuxury, mime: Buffer.from(mime, 'utf8').toString(parLuxury ? 'base64' : 'base64url') }), pairedItem: { item: i } };
+  const it = { json: Object.assign({}, m, { parLuxury, proprio, fil: connu.t || '', mime: Buffer.from(mime, 'utf8').toString(parLuxury ? 'base64' : 'base64url') }), pairedItem: { item: i } };
   if (items[i].binary) it.binary = items[i].binary;
   sortie.push(it);
 }
