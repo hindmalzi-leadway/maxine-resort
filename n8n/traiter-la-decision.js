@@ -22,19 +22,19 @@ const signature = nomHote => `<table role="presentation" cellspacing="0" cellpad
 /* Enveloppe complète : en-tête charbon avec le logo, photo optionnelle, contenu, pied. */
 function enveloppe(o) {
   const site = siteNet(o.siteUrl), nomSite = site.replace(/^https?:\/\//, '');
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.sujet || 'Maxine Resort')}</title></head>
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.sujet || 'Maxine Resort')}</title><style>@media (max-width:520px){.mr-c{padding-left:20px!important;padding-right:20px!important}.mr-q{display:block!important;width:auto!important;padding:0 0 14px!important}}</style></head>
 <body style="margin:0;padding:0;background:#F6F2EA">
 <div style="display:none;max-height:0;overflow:hidden;color:#F6F2EA">${esc(o.apercu || '')}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F6F2EA"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px;max-width:100%">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px">
 <tr><td align="center" style="background:#141618;padding:30px 24px 26px"><a href="${site}/" style="text-decoration:none"><img src="${site}/assets/mail/wordmark-gold.png" width="200" height="52" alt="Maxine Resort" style="display:block;border:0;width:200px;height:auto"></a>${o.kicker ? `<p style="margin:18px 0 0;font-family:${SANS};font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:#C8A868">${esc(o.kicker)}</p>` : ''}</td></tr>
 <tr><td style="background:#C8A868;height:3px;line-height:3px;font-size:0">&nbsp;</td></tr>
 ${o.hero ? `<tr><td style="background:#141618;line-height:0"><img src="${o.hero}" width="600" alt="" style="display:block;border:0;width:100%;height:auto"></td></tr>` : ''}
-<tr><td style="background:#ffffff;padding:36px 40px 30px">
+<tr><td class="mr-c" style="background:#ffffff;padding:36px 40px 30px">
 ${o.titre ? `<h1 style="margin:0 0 22px;font-family:${SERIF};font-weight:normal;font-size:27px;line-height:1.25;color:#141618">${o.titre}</h1>` : ''}
 ${o.corps}
 </td></tr>
-<tr><td style="background:#ffffff;border-top:1px solid #E8E2D6;padding:18px 40px 22px;font-family:${SANS};font-size:12px;line-height:1.6;color:#8a8378">${o.pied || ''}${o.ref ? `Référence <b style="color:#5a554c">${esc(o.ref)}</b> · ` : ''}<a href="${site}/" style="color:#A98B55;text-decoration:none">${esc(nomSite)}</a></td></tr>
+<tr><td class="mr-c" style="background:#ffffff;border-top:1px solid #E8E2D6;padding:18px 40px 22px;font-family:${SANS};font-size:12px;line-height:1.6;color:#8a8378">${o.pied || ''}${o.ref ? `Référence <b style="color:#5a554c">${esc(o.ref)}</b> · ` : ''}<a href="${site}/" style="color:#A98B55;text-decoration:none">${esc(nomSite)}</a></td></tr>
 </table>
 <p style="margin:18px 0 0;font-family:${SANS};font-size:11px;line-height:1.6;color:#9a9388">Maxine Resort · Maxine Resort Hacienda Alicante &amp; Maxine Resort Platja de Piles</p>
 </td></tr></table></body></html>`;
@@ -287,7 +287,7 @@ const mailsValidationClient = () => {
     const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(epc);
     paiement = bloc(`<p style="${P};margin:0 0 12px;font-size:19px;color:#141618"><b>Acompte à verser : ${eur(acompte)}</b> <span style="font-size:14px;color:#7a7368">(${esc(cond.acomptePct || 30)} % du séjour)</span></p>
 <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="${tdP}">Titulaire</td><td style="${tdV}">${esc(pm.titulaire)}</td></tr><tr><td style="${tdP}">IBAN</td><td style="${tdV}"><b>${esc(pm.iban.replace(/(.{4})/g, '$1 ').trim())}</b></td></tr>${pm.bic ? `<tr><td style="${tdP}">BIC</td><td style="${tdV}">${esc(pm.bic)}</td></tr>` : ''}<tr><td style="${tdP}">Communication</td><td style="${tdV}"><b>${esc(communication)}</b></td></tr></table>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Vous pouvez aussi scanner ce QR code avec votre application bancaire : le virement est déjà rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, avec la même communication.` : ''}</p></td><td width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, 'Règlement de l\'acompte');
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:16px"><tr><td class="mr-q" style="vertical-align:middle;padding-right:16px"><p style="${P};margin:0;font-size:14px;color:#5a554c">Vous pouvez aussi scanner ce QR code avec votre application bancaire : le virement est déjà rempli.${pm.wero ? `<br><br>Ou par <b>Wero</b> (Belgique, Allemagne, France, Pays-Bas, Luxembourg) au <b>${esc(pm.wero)}</b>, avec la même communication.` : ''}</p></td><td class="mr-q" width="150" style="vertical-align:middle"><img src="${qr}" width="150" height="150" alt="QR code virement" style="display:block;border:6px solid #fff"></td></tr></table>`, 'Règlement de l\'acompte');
   } else if (acompte > 0) {
     paiement = bloc(`<p style="${P};margin:0"><b>Acompte à verser : ${eur(acompte)}</b> (${esc(cond.acomptePct || 30)} % du séjour). Je vous envoie les coordonnées de virement dans un autre mail.</p>`, 'Règlement de l\'acompte');
   } else {
