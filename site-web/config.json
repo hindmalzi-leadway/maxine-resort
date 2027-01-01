@@ -108,12 +108,6 @@
           "debut": "2027-07-18",
           "fin": "2027-07-24",
           "note": "perso"
-        },
-        {
-          "debut": "2027-11-08",
-          "fin": "2027-11-14",
-          "note": "Réservé MR-270101-F8K3",
-          "ref": "MR-270101-F8K3"
         }
       ],
       "persInclus": 6,
@@ -224,14 +218,6 @@
       }
     ],
     "liste": [
-      {
-        "bien": "appartement",
-        "nom": "Test",
-        "mois": "2026-12",
-        "note": 5,
-        "source": "Séjour en direct",
-        "texte": "Test technique, cet avis va être retiré."
-      },
       {
         "bien": "villa",
         "nom": "Ciara",
