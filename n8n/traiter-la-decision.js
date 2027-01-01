@@ -94,13 +94,22 @@ function recapSejour(d, row, opts) {
   }
   return h;
 }
+/* Réservation tardive : si la date limite du solde est déjà passée, on ne l'annonce plus en jours */
+function conditionsDuJour(cond, arrivee) {
+  const reste = Math.floor((Date.parse(arrivee + 'T12:00:00Z') - Date.now()) / 864e5);
+  if (!Number.isFinite(reste)) return cond;
+  if (+cond.soldeJours > 0 && reste <= +cond.soldeJours) cond.soldeJours = 0;
+  cond.sansRemboursement = +cond.annulationPartielleJours > 0 && reste < +cond.annulationPartielleJours;
+  return cond;
+}
 function modalitesSolde(d, pm, total, acompte) {
   const cond = d.conditions || {}, solde = Math.max(0, total - acompte), caution = +d.caution || 0;
   if (!(total > 0)) return '';
   const delai = cond.soldeJours ? `au plus tard <b>${esc(cond.soldeJours)} jours avant votre arrivée</b>` : '<b>avant votre arrivée</b>';
   let t = caution > 0 ? `<b>Le solde de ${eur(solde)}</b> et <b>la caution de ${eur(caution)}</b> se paient en un seul virement, qui doit arriver ${delai}. Je vous rends la caution après l'état des lieux de sortie.` : `<b>Le solde de ${eur(solde)}</b> se paie par virement, qui doit arriver ${delai}.`;
   let h = p(t);
-  if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
+  if (cond.sansRemboursement) h += p(`Votre arrivée est dans moins de ${esc(cond.annulationPartielleJours)} jours : si vous annulez, les sommes versées ne sont plus remboursées.`);
+  else if (cond.annulationJours) h += p(`Si vous devez annuler, je vous rembourse tout jusqu'à ${esc(cond.annulationJours)} jours avant l'arrivée${+cond.annulationPartielleJours > 0 ? `, puis ${esc(cond.annulationPartiellePct || 50)} % jusqu'à ${esc(cond.annulationPartielleJours)} jours avant. Après, les sommes versées ne sont plus remboursées` : ''}.`);
   if (cond.texteLibre) h += p(esc(cond.texteLibre));
   return h;
 }
@@ -238,6 +247,7 @@ if (ad) {
 const cond = d.conditions || {}, est = d.estimation || {};
 /* Le site n'envoie pas le remboursement partiel : on le reprend dans les conditions publiées. */
 if (cond.annulationJours && cond.annulationPartielleJours == null && cfg.conditions) { cond.annulationPartielleJours = cfg.conditions.annulationPartielleJours; cond.annulationPartiellePct = cfg.conditions.annulationPartiellePct; }
+conditionsDuJour(cond, row.arrivee || '');
 d.conditions = cond;
 const total = +row.total || 0, acompte = +row.acompte || 0, solde = Math.max(0, total - acompte);
 const quand = qd(row.arrivee, row.depart);
